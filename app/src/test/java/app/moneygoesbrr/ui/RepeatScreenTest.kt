@@ -39,6 +39,7 @@ class RepeatScreenTest {
         app.waitForText("Nothing repeats yet.", substring = true)
         tap("Add repeating money")
         app.waitForText("New repeating money")
+        app.waitForText("Day of the month")
         compose.onNodeWithText("Save").assertIsNotEnabled()
         app.field("Amount").performTextReplacement("5000000")
         compose.onNodeWithContentDescription("Day 28").performScrollTo().performClick()
@@ -51,12 +52,14 @@ class RepeatScreenTest {
 
         tap("Salary")
         app.waitForText("Edit repeating money")
+        app.waitForText("Day of the month")
         app.field("Amount").performTextReplacement("6jt")
         tap("Save")
         app.waitForText("+Rp6.000.000")
 
         tap("Salary")
         app.waitForText("Edit repeating money")
+        app.waitForText("Day of the month")
         tap("Delete")
         app.waitForText("“Salary” no longer repeats")
         app.waitFor { repeats.isEmpty() }
