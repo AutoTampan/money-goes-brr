@@ -38,7 +38,8 @@ class FakeAi : AiReader {
     var advice: suspend () -> String = { error("No advice was expected") }
     val advised = mutableListOf<Pair<String, JsonObject>>()
 
-    override suspend fun read(line: String, categories: List<Category>, today: LocalDate) = AiLine(kind, answer())
+    override suspend fun read(line: String, categories: List<Category>, goals: List<String>, today: LocalDate) =
+        AiLine(kind, answer())
     override suspend fun advise(question: String, facts: JsonObject): String {
         advised += question to facts
         return advice()

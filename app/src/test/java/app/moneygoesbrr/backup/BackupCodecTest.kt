@@ -3,10 +3,13 @@ package app.moneygoesbrr.backup
 import app.moneygoesbrr.model.Direction.IN
 import app.moneygoesbrr.model.Direction.OUT
 import app.moneygoesbrr.model.Entry
+import app.moneygoesbrr.model.Goal
+import app.moneygoesbrr.model.GoalMove
 import app.moneygoesbrr.model.Snapshot
 import app.moneygoesbrr.model.Total
 import app.moneygoesbrr.testCategories
 import java.time.LocalDate
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -31,15 +34,34 @@ class BackupCodecTest {
 
     @Test fun readsBackupsFromVersionOne() {
         // Exactly what 1.0 wrote: version 1, and no total.
-        val old = good.replace(Regex(""""version":\s*2"""), "\"version\": 1").replace(Regex(""",\s*"total":\s*null"""), "")
-        assertEquals(false, old.contains("total"))
+        val old = good.replace(Regex(""""version":\s*3"""), "\"version\": 1").replace(Regex(""",\s*"(total|fromGoal|goals|moves)":\s*(null|0|\[\])"""), "")
+        assertEquals(false, Regex("total|oal|moves").containsMatchIn(old))
         assertEquals(snapshot, BackupCodec.decode(old))
+    }
+
+    private val goals = snapshot.copy(
+        entries = snapshot.entries + entry.copy(id = 3, fromGoal = 10_000),
+        goals = listOf(Goal(1, "Laptop", 5_000_000, YearMonth.of(2027, 4)), Goal(2, "Bag", 10_000, null, closed = true)),
+        moves = listOf(
+            GoalMove(1, 1, 100_000, entry.date, 5), GoalMove(2, 2, 10_000, entry.date, 6),
+            GoalMove(3, 2, -10_000, entry.date, 7, bought = true)),
+    )
+
+    @Test fun keepsGoals() = assertEquals(goals, BackupCodec.decode(BackupCodec.encode(goals)))
+
+    @Test fun refusesGoalsThatDoNotFit() {
+        refuses(goals.copy(goals = goals.goals.take(1)))
+        refuses(goals.copy(moves = goals.moves.take(2)))
+        refuses(goals.copy(moves = goals.moves + GoalMove(4, 1, -100_001, entry.date, 8)))
+        refuses(goals.copy(goals = goals.goals + Goal(3, "laptop", 1, null)))
+        refuses(goals.copy(goals = goals.goals + Goal(3, "Car", 0, null)))
+        refuses(snapshot.copy(entries = listOf(entry.copy(fromGoal = 15_001))))
     }
 
     @Test fun refusesOtherFiles() {
         listOf("", "{}", "[]", "hello", good.take(good.length / 2),
             good.replace("money goes brr", "other app"),
-            good.replace(Regex(""""version":\s*2"""), "\"version\": 3")).forEach(::refuses)
+            good.replace(Regex(""""version":\s*3"""), "\"version\": 4")).forEach(::refuses)
     }
 
     @Test fun refusesRecordsThatDoNotFit() {

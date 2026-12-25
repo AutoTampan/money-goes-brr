@@ -74,7 +74,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
                     entries.take(LATEST).mapNotNull { entry ->
                         categories.find { it.id == entry.categoryId }?.let { entry to it }
                     },
-                    entries.count { it.direction == Direction.OUT }, money.takeIf { current }, current,
+                    entries.count { it.direction == Direction.OUT && it.amount > it.fromGoal }, money.takeIf { current }, current,
                 )
             }
         }
@@ -175,6 +175,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
                     saved[MONTH] = YearMonth.from(today).toString()
                 }
                 is RecordResult.AiFailed -> problem = result.problem
+                else -> TODO()
             }
         }
     }
@@ -231,7 +232,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
                     saved[IDS] = savedIds.value + result.savedIds
                 }
                 is RecordResult.AiFailed -> problem = result.problem
-                RecordResult.Question, RecordResult.Unsure -> error("An answer is never a question")
+                else -> error("An answer is never a question")
             }
         }
     }

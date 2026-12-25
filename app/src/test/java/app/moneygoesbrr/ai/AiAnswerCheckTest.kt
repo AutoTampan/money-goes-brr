@@ -4,6 +4,9 @@ import app.moneygoesbrr.model.Ask
 import app.moneygoesbrr.model.Direction.IN
 import app.moneygoesbrr.model.Direction.OUT
 import app.moneygoesbrr.model.Draft
+import app.moneygoesbrr.model.Goal
+import app.moneygoesbrr.model.MoveDraft
+import app.moneygoesbrr.model.SavingAsk
 import app.moneygoesbrr.testCategories
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -15,7 +18,7 @@ class AiAnswerCheckTest {
                       category: String = "Fun", date: String = "2026-12-25") =
         AiEntry(what, amount, direction, category, date)
     private fun check(line: String, vararg answer: AiEntry) =
-        checkAnswer(line, answer.toList(), testCategories, today)
+        checkAnswer(line, answer.toList(), testCategories, listOf(Goal(4, "Laptop", 5_000_000, null)), today)
     private fun fun_(what: String, amount: Long) = Draft(amount, OUT, what, 6, today)
 
     @Test fun reportsNumbersNobodyUsed() = assertEquals(
@@ -51,6 +54,16 @@ class AiAnswerCheckTest {
     @Test fun emptyAnswerAsksAboutTheLine() = assertEquals(
         CheckedAnswer(emptyList(), listOf(Ask("zorp 10k")), emptyList()), check(" zorp 10k "),
     )
+
+    @Test fun savingNeedsARealGoalAndATypedAmount() {
+        fun saving(way: String, goal: String, amount: Long) = check("zorp 10k", entry("zorp", amount, way, goal))
+        assertEquals(listOf(MoveDraft(4, 10_000, today)), saving("save", "laptop", 10_000).moves)
+        assertEquals(listOf(MoveDraft(4, -10_000, today)), saving("TAKE", "Laptop", 10_000).moves)
+        assertEquals(listOf(Ask("zorp", date = "2026-12-25", saving = SavingAsk(false, null, 10_000))),
+            saving("SAVE", "", 10_000).asks)
+        assertEquals(listOf(Ask("zorp", date = "2026-12-25", saving = SavingAsk(false, 4, null))),
+            saving("SAVE", "Laptop", 99_000).asks)
+    }
 
     @Test fun blankDescriptionUsesTheCategoryName() =
         assertEquals("Fun", check("x 10k", entry(" ", 10_000)).drafts.single().description)

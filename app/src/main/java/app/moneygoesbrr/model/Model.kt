@@ -35,7 +35,12 @@ data class Ask(
     val direction: Direction? = null,
     val categoryId: Long? = null,
     val date: String? = null,
+    val saving: SavingAsk? = null,
 )
+
+/** A saving move that still needs its [amount], its goal, or both. */
+@Serializable
+data class SavingAsk(val out: Boolean, val goalId: Long? = null, val amount: Long? = null)
 
 sealed interface PartResult {
     data class Ready(val draft: Draft) : PartResult
@@ -51,15 +56,28 @@ data class Entry(
     val categoryId: Long,
     val date: LocalDate,
     val createdAt: Long,
+    /** How much of the amount was paid with money from a saving goal. */
+    val fromGoal: Long = 0,
 )
 
-data class CategoryTotal(val category: Category, val total: Long)
+/** [fromGoals] is the part of the total that saving goals paid for. */
+data class CategoryTotal(val category: Category, val total: Long, val fromGoals: Long = 0)
 
 /** One month added up. [spending] has only categories with entries, largest first. */
-data class MonthSummary(val spent: Long, val received: Long, val spending: List<CategoryTotal>)
+data class MonthSummary(
+    val spent: Long, val received: Long, val spending: List<CategoryTotal>,
+    /** Money put into saving goals this month, less what was taken out again. Purchases don't count. */
+    val movedToGoals: Long = 0,
+) {
+    /** Spending that wasn't paid for with savings. */
+    val ownSpending: Long get() = spent - spending.sumOf { it.fromGoals }
+}
 
 /** Everything the person had when they set it. Entries saved later, for that [day] or after, change it. */
 data class Total(val amount: Long, val day: LocalDate, val setAt: Long)
 
 /** Everything a backup holds. */
-data class Snapshot(val categories: List<Category>, val entries: List<Entry>, val total: Total? = null)
+data class Snapshot(
+    val categories: List<Category>, val entries: List<Entry>, val total: Total? = null,
+    val goals: List<Goal> = emptyList(), val moves: List<GoalMove> = emptyList(),
+)

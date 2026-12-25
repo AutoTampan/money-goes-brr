@@ -3,26 +3,31 @@ package app.moneygoesbrr.backup
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.Entry
+import app.moneygoesbrr.model.Goal
+import app.moneygoesbrr.model.GoalMove
 import app.moneygoesbrr.model.MAX_AMOUNT
 import app.moneygoesbrr.model.Snapshot
 import app.moneygoesbrr.model.Total
 import java.time.DateTimeException
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 class BadBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** The backup file: JSON with every category and entry and the total, and never the Gemini key. */
+/** The backup file: JSON with every category, entry and goal and the total, and never the Gemini key. */
 object BackupCodec {
     private const val APP = "money goes brr"
-    private const val VERSION = 2
+    private const val VERSION = 3
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
     // `app` and `version` have no defaults, so they are always written and always required.
     @Serializable private data class File(
         val app: String, val version: Int, val categories: List<SavedCategory>, val entries: List<SavedEntry>,
         val total: SavedTotal? = null, // New in version 2.
+        val goals: List<SavedGoal> = emptyList(), // New in version 3, with moves and fromGoal.
+        val moves: List<SavedMove> = emptyList(),
     )
     @Serializable private data class SavedTotal(val amount: Long, val day: String, val setAt: Long)
     @Serializable private data class SavedCategory(
@@ -30,16 +35,24 @@ object BackupCodec {
     )
     @Serializable private data class SavedEntry(
         val id: Long, val amount: Long, val direction: Direction, val description: String,
-        val categoryId: Long, val date: String, val createdAt: Long,
+        val categoryId: Long, val date: String, val createdAt: Long, val fromGoal: Long = 0,
+    )
+    @Serializable private data class SavedGoal(
+        val id: Long, val name: String, val target: Long, val month: String? = null, val closed: Boolean = false,
+    )
+    @Serializable private data class SavedMove(
+        val id: Long, val goalId: Long, val amount: Long, val day: String, val at: Long, val bought: Boolean = false,
     )
 
     fun encode(snapshot: Snapshot): String = json.encodeToString(File(
         APP, VERSION,
         snapshot.categories.map { SavedCategory(it.id, it.name, it.direction, it.isOther, it.builtInKey) },
         snapshot.entries.map {
-            SavedEntry(it.id, it.amount, it.direction, it.description, it.categoryId, "${it.date}", it.createdAt)
+            SavedEntry(it.id, it.amount, it.direction, it.description, it.categoryId, "${it.date}", it.createdAt, it.fromGoal)
         },
         snapshot.total?.let { SavedTotal(it.amount, "${it.day}", it.setAt) },
+        snapshot.goals.map { SavedGoal(it.id, it.name, it.target, it.month?.toString(), it.closed) },
+        snapshot.moves.map { SavedMove(it.id, it.goalId, it.amount, "${it.day}", it.at, it.bought) },
     ))
 
     /** Throws [BadBackupException] unless every record can be restored. */
@@ -51,9 +64,11 @@ object BackupCodec {
             file.categories.map { Category(it.id, it.name, it.direction, it.isOther, it.builtInKey) },
             file.entries.map {
                 Entry(it.id, it.amount, it.direction, it.description, it.categoryId,
-                    LocalDate.parse(it.date), it.createdAt)
+                    LocalDate.parse(it.date), it.createdAt, it.fromGoal)
             },
             file.total?.let { Total(it.amount, LocalDate.parse(it.day), it.setAt) },
+            file.goals.map { Goal(it.id, it.name, it.target, it.month?.let(YearMonth::parse), it.closed) },
+            file.moves.map { GoalMove(it.id, it.goalId, it.amount, LocalDate.parse(it.day), it.at, it.bought) },
         ).also(::check)
     } catch (e: IllegalArgumentException) { // Includes broken JSON.
         throw BadBackupException(e.message.orEmpty(), e)
@@ -77,6 +92,22 @@ object BackupCodec {
         entries.forEach {
             require(byId[it.categoryId]?.direction == it.direction) { "Entry without its category" }
             require(it.amount in 1..MAX_AMOUNT) { "Amount out of range" }
+            require(it.fromGoal in 0..(if (it.direction == Direction.OUT) it.amount else 0)) { "Savings out of range" }
+        }
+        checkGoals(snapshot.goals, snapshot.moves)
+    }
+
+    private fun checkGoals(goals: List<Goal>, moves: List<GoalMove>) {
+        require(goals.distinctBy { it.id }.size == goals.size && goals.all { it.id > 0 }) { "Repeated goal" }
+        require(goals.all { it.name.isNotBlank() && it.target in 1..MAX_AMOUNT }) { "Goal without a name or target" }
+        val open = goals.filter { !it.closed }
+        require(open.distinctBy { it.name.lowercase() }.size == open.size) { "Repeated goal name" }
+        require(moves.all { it.amount != 0L && it.amount in -MAX_AMOUNT..MAX_AMOUNT }) { "Move out of range" }
+        val saved = moves.groupBy { it.goalId }.mapValues { (_, all) -> all.sumOf { it.amount } }
+        require(goals.map { it.id }.containsAll(saved.keys)) { "Move without its goal" }
+        goals.forEach {
+            val left = saved[it.id] ?: 0
+            require(if (it.closed) left == 0L else left >= 0) { "Goal with a wrong amount" }
         }
     }
 }

@@ -8,7 +8,7 @@ private val ASKING = Regex(
     """\?|^\s*(?:how|what|when|why|where|is it|will i|am i|do i|did i)$END""" +
         """|$START(?:can|could|should|may) (?:i|we)$END""" +
         """|$START(?:afford|worth it|good idea|bisa|boleh|bolehkah|bisakah|cukup|cukupkah|gimana|gmn|bagaimana""" +
-        """|gmna|berapa|kenapa|apakah|sebaiknya|mending|saran|advice)$END""" +
+        """|gmna|berapa|kenapa|apakah|sebaiknya|mending|saran|advice|tips|on track)$END""" +
         """|$START(?:ga|gak|gk|ngga|nggak|enggak|engga) (?:ya|sih)$END""",
     RegexOption.IGNORE_CASE,
 )

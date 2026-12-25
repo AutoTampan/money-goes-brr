@@ -1,9 +1,15 @@
 package app.moneygoesbrr.advice
 
 import app.moneygoesbrr.model.CategoryTotal
+import app.moneygoesbrr.model.Goal
+import app.moneygoesbrr.model.GoalMove
+import app.moneygoesbrr.model.GoalProgress
 import app.moneygoesbrr.model.MonthSummary
 import app.moneygoesbrr.testCategories
 import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -30,6 +36,28 @@ class MoneyFactsTest {
         assertNull(fact("money_left_if_spent", money = null))
         assertNull(fact("amount_in_days_of_usual_spending", usual = null))
         assertNull(fact("amount_in_question", "how is my month"))
+    }
+
+    @Test fun knowsTheGoals() {
+        val today = LocalDate.of(2026, 12, 25)
+        val laptop = GoalProgress(Goal(1, "Laptop", 5_000_000, YearMonth.of(2027, 4)), 1_200_000)
+        fun goal(perMonth: Long?) = moneyFacts("am i on track", today, summary, 0, null, listOf(GoalFigures(laptop, perMonth)))
+            .getValue("saving_goals").jsonArray.single().jsonObject.mapValues { it.value.jsonPrimitive.content }
+        assertEquals("Rp950.000", goal(null)["needed_per_month"])
+        assertEquals("Rp3.800.000", goal(null)["still_needed"])
+        assertNull(goal(null)["on_track"])
+        assertEquals("false", goal(949_999)["on_track"])
+        assertEquals("true", goal(950_000)["on_track"])
+        assertNull(facts("x")["saving_goals"])
+    }
+
+    @Test fun averageSaving() {
+        val today = LocalDate.of(2026, 12, 25)
+        fun move(amount: Long, daysAgo: Long) = GoalMove(1, 1, amount, today.minusDays(daysAgo), 1)
+        assertNull(savedPerMonth(emptyList(), today))
+        assertNull(savedPerMonth(listOf(move(100, 12)), today))
+        assertEquals(100L, savedPerMonth(listOf(move(100, 13)), today))
+        assertEquals(150L, savedPerMonth(listOf(move(200, 59), move(100, 3)), today))
     }
 
     @Test fun dropsSentencesWithMadeUpAmounts() {

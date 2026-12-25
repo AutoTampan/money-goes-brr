@@ -32,7 +32,7 @@ class GeminiClientTest {
     @After fun stop() = server.close()
 
     private fun read() = runBlocking {
-        client.read("zorp 10k", testCategories, LocalDate.of(2026, 12, 25))
+        client.read("zorp 10k", testCategories, listOf("Laptop"), LocalDate.of(2026, 12, 25))
     }
 
     private fun problem(response: MockResponse): AiProblem? {
@@ -51,7 +51,7 @@ class GeminiClientTest {
         assertEquals("/v1beta/models/some-model:generateContent", request.target)
         assertEquals("secret-key", request.headers["x-goog-api-key"])
         val body = request.body!!.utf8()
-        assertTrue(body.contains("zorp 10k") && body.contains("Food & drink") && body.contains("2026-12-25"))
+        assertTrue(body.contains("zorp 10k") && body.contains("Food & drink") && body.contains("Laptop") && body.contains("2026-12-25"))
         assertFalse(body.contains("secret-key"))
     }
 

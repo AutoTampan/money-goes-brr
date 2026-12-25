@@ -1,6 +1,6 @@
 # Saving goals
 
-Status: waiting for Dika's approval. Drawn in docs/screens/saving-screens.png. Builds on version 1.1, ships as 1.3
+Status: approved by Dika on 2026-12-25. Drawn in docs/screens/saving-screens.png. Builds on version 1.1, ships as 1.3
 (versionCode 4), after the update check in 1.2.
 
 - **Why:** money put aside should not get spent by accident, and the AI should be able to help with saving.
