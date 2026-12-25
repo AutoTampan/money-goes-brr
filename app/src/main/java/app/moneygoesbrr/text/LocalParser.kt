@@ -1,0 +1,69 @@
+package app.moneygoesbrr.text
+
+import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.model.Direction
+import app.moneygoesbrr.model.Draft
+import app.moneygoesbrr.model.PartResult
+import java.time.LocalDate
+
+private val TODAY = wholeWords("today|hari ini")
+private val YESTERDAY = wholeWords("yesterday|kemarin|kemaren")
+private val CURRENCY = wholeWords("rp|rupiah|idr")
+private val GOT_PAID = wholeWords("got paid")
+private val AND = wholeWords("and|dan")
+private val DATE = Regex("""\d{1,4}[/-]\d{1,2}""")
+private val LEFTOVER_FOR = Regex("""\s+(?:for|seharga)$""", RegexOption.IGNORE_CASE)
+private val WORD = Regex("""[\p{L}\d]+""")
+private val EDGES = charArrayOf(' ', ',', '.', ';', ':', '-', '=', '@')
+
+private fun wholeWords(options: String) =
+    Regex("""(?<![\p{L}\d])(?:$options)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
+
+/**
+ * Reads simple parts without the AI. It only answers when it is sure.
+ *
+ * [history] maps a lower-case description to the category it last had.
+ */
+class LocalParser(private val categories: List<Category>, private val history: Map<String, Long>) {
+
+    fun parse(part: String, today: LocalDate): PartResult {
+        val amounts = findAmounts(part)
+        if (amounts.isEmpty()) return PartResult.AskAmount(part)
+        val amount = amounts.singleOrNull() ?: return PartResult.NeedsAi(part)
+
+        val withoutAmount = part.replaceRange(amount.range, " ")
+        val saysToday = TODAY.containsMatchIn(withoutAmount)
+        val saysYesterday = YESTERDAY.containsMatchIn(withoutAmount)
+        val description = listOf(TODAY, YESTERDAY, CURRENCY)
+            .fold(withoutAmount) { text, word -> text.replace(word, " ") }
+            .replace(Regex("""\s+"""), " ").trim(*EDGES)
+            .replace(LEFTOVER_FOR, "")
+        val words = WORD.findAll(description.lowercase()).map { it.value }.toList()
+
+        val hardToRead = description.isEmpty() ||
+            (saysToday && saysYesterday) ||
+            DATE.containsMatchIn(description) ||
+            words.any { it in AI_WORDS } ||
+            // "kopi 15 dan roti 5k" may be two entries.
+            (AND.containsMatchIn(description) && words.any { it.all(Char::isDigit) })
+        if (hardToRead) return PartResult.NeedsAi(part)
+
+        val category = category(description, words) ?: return PartResult.NeedsAi(part)
+        val date = if (saysYesterday) today.minusDays(1) else today
+        return PartResult.Ready(
+            Draft(amount.value, category.direction, description, category.id, date),
+        )
+    }
+
+    private fun category(description: String, words: List<String>): Category? {
+        history[description.lowercase()]?.let { id ->
+            categories.find { it.id == id }?.let { return it }
+        }
+        val keys = words.mapNotNull { WORDS[it] ?: WORDS[it.removeSuffix("s")] }.toMutableSet()
+        if (GOT_PAID.containsMatchIn(description)) keys += "salary"
+        val key = keys.singleOrNull() ?: return null
+        val direction = if (key == "salary") Direction.IN else Direction.OUT
+        return categories.find { it.builtInKey == key }
+            ?: categories.find { it.isOther && it.direction == direction }
+    }
+}
