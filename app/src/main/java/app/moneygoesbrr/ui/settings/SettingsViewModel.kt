@@ -144,5 +144,37 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun restore() { viewModelScope.launch { confirmRestore() } }
 
+    /** What a reset would delete, or null until [askReset] and after an answer. */
+    var resetQuestion by mutableStateOf<String?>(null)
+        private set
+
+    fun askReset() {
+        viewModelScope.launch {
+            val now = graph.repo.snapshot()
+            val goals = now.goals.count { !it.closed }
+            if (now.entries.isEmpty() && now.goals.isEmpty() && now.total == null) {
+                message = "There is nothing to delete"
+                return@launch
+            }
+            val what = listOfNotNull(
+                entries(now.entries.size),
+                if (goals == 0) null else if (goals == 1) "1 saving goal" else "$goals saving goals",
+            ).joinToString(" and ")
+            resetQuestion = "This deletes $what, and “your money” starts over. You can’t undo it. " +
+                "To keep a copy, cancel and save a backup first."
+        }
+    }
+
+    fun cancelReset() { resetQuestion = null }
+
+    fun reset() {
+        if (resetQuestion == null) return
+        resetQuestion = null
+        viewModelScope.launch {
+            graph.reset()
+            message = "All records deleted"
+        }
+    }
+
     private fun entries(count: Int) = if (count == 1) "1 entry" else "$count entries"
 }

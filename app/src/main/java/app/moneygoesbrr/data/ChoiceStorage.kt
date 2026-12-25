@@ -46,6 +46,12 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         closed.value = value
     }
 
+    /** Lets every closed alert show again. */
+    fun forgetClosedAlerts() {
+        prefs.edit { remove(CLOSED) }
+        closed.value = emptySet()
+    }
+
     private companion object {
         const val HIDDEN = "hide_amounts"
         const val ADVICE = "advice_allowed"

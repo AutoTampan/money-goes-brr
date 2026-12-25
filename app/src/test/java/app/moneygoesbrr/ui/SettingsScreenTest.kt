@@ -7,7 +7,13 @@ import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.moneygoesbrr.TODAY
 import app.moneygoesbrr.TestApp
+import app.moneygoesbrr.advice.AlertKind
+import app.moneygoesbrr.model.Direction
+import app.moneygoesbrr.model.MoveDraft
+import java.time.YearMonth
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -97,6 +103,59 @@ class SettingsScreenTest {
         assertEquals(3, app.entries.size)
         runBlocking { model.confirmRestore() }
         assertEquals(2, app.entries.size)
+    }
+
+    @Test fun resetAsksThenDeletesEveryRecord() {
+        app.record("gaji 5jt, coffee 15k")
+        runBlocking {
+            val goal = app.graph.repo.saveGoal(0, "Laptop", 1_000_000, null)
+            app.graph.repo.save(emptyList(), listOf(MoveDraft(goal, 100_000, TODAY)))
+            app.graph.repo.setTotal(2_000_000, TODAY)
+            app.graph.repo.addCategory("Pets", Direction.OUT)
+            app.graph.keys.setKey("my-secret")
+            app.graph.choices.closeAlert(AlertKind.OVER_HALF, YearMonth.from(TODAY))
+        }
+        openSettings()
+        tap("Delete all records")
+        app.waitForText("This deletes 2 entries and 1 saving goal", substring = true)
+        tap("Cancel")
+        app.waitUntilGone("Delete all")
+        assertEquals(2, app.entries.size)
+
+        tap("Delete all records")
+        app.waitForText("Delete all")
+        tap("Delete all")
+        app.waitForText("All records deleted")
+        val left = runBlocking { app.graph.repo.snapshot() }
+        assertEquals(emptyList<Any>(), left.entries + left.goals + left.moves)
+        assertEquals(null, left.total)
+        assertEquals(null, runBlocking { app.graph.repo.money().first() })
+        assertEquals(true, left.categories.any { it.name == "Pets" })
+        assertEquals("my-secret", runBlocking { app.graph.keys.key() })
+        assertEquals(emptySet<Any>(), runBlocking { app.graph.choices.closedAlerts(YearMonth.from(TODAY)).first() })
+    }
+
+    @Test fun resetAlsoClearsTheMainPage() {
+        app.start()
+        app.add("coffee 15k, parking")
+        app.waitForText("How much was “parking”?")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        app.waitForText("Theme")
+        tap("Delete all records")
+        app.waitForText("Delete all")
+        tap("Delete all")
+        app.waitForText("All records deleted")
+        compose.onNodeWithContentDescription("Back").performClick()
+        app.waitForSpent("Rp0")
+        app.waitUntilGone("How much was “parking”?")
+        app.waitUntilGone("coffee")
+    }
+
+    @Test fun resetWithNothingToDelete() {
+        openSettings()
+        tap("Delete all records")
+        app.waitForText("There is nothing to delete")
+        compose.onNodeWithText("Delete all").assertDoesNotExist()
     }
 
     @Test fun badFileKeepsRecords() {
