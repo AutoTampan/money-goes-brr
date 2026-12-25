@@ -46,6 +46,9 @@ class AppGraph(
     val ai = ai(keys)
     val recorder = EntryRecorder(repo, this.ai, today)
 
+    /** Records the repeating money whose day has come. Safe to call at any time and as often as needed. */
+    suspend fun recordDue() = repo.recordDue(today())
+
     private val resetCount = MutableStateFlow(0)
 
     /** Goes up with each reset, so an open page can drop what it still shows of the old records. */

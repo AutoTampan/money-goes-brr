@@ -43,6 +43,7 @@ import app.moneygoesbrr.data.ThemeChoice
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.ui.Message
+import app.moneygoesbrr.ui.Route
 import app.moneygoesbrr.ui.parts.Card
 import app.moneygoesbrr.ui.parts.CategoryDot
 import app.moneygoesbrr.ui.parts.Heading
@@ -55,6 +56,7 @@ import app.moneygoesbrr.ui.parts.QuestionDialog
 import app.moneygoesbrr.ui.parts.RoundButton
 import app.moneygoesbrr.ui.parts.Segments
 import app.moneygoesbrr.ui.parts.TextAction
+import app.moneygoesbrr.ui.parts.cardShadow
 import app.moneygoesbrr.ui.theme.palette
 import app.moneygoesbrr.ui.update.VersionCard
 import java.io.ByteArrayOutputStream
@@ -73,7 +75,7 @@ private sealed interface Open {
 }
 
 @Composable
-fun SettingsScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) -> Unit) {
+fun SettingsScreen(model: SettingsViewModel, openPage: (Route) -> Unit, back: () -> Unit, show: (Message) -> Unit) {
     val theme by model.theme.collectAsStateWithLifecycle()
     val categories by model.categories.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf<Open?>(null) }
@@ -100,6 +102,7 @@ fun SettingsScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) -
                     theme, model::chooseTheme,
                 )
             }
+            RepeatsCard { openPage(Route.Repeats) }
             CategoriesCard(categories, { open = Open.NewCategory }) { open = Open.Edit(it) }
             KeyCard(model, { open = Open.Key }) { open = Open.Model }
             BackupCard(model)
@@ -135,6 +138,20 @@ private fun SettingsDialog(dialog: Open, model: SettingsViewModel, close: () -> 
         QuestionDialog("Restore backup", dialog.question, "Replace", model::restore, model::cancelRestore)
     is Open.Reset ->
         QuestionDialog("Delete all records?", dialog.question, "Delete all", model::reset, model::cancelReset)
+}
+
+@Composable
+private fun RepeatsCard(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Pressable(onClick, Modifier.cardShadow(shape), background = palette.card, shape = shape) {
+        Row(Modifier.fillMaxWidth().padding(18.dp, 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Heading("Repeating money")
+                Text("Salary, rent and other things that come every month.", color = palette.muted, fontSize = 15.sp)
+            }
+            LineIcon(Icons.Right, tint = palette.muted, size = 18.dp)
+        }
+    }
 }
 
 @Composable
@@ -227,7 +244,7 @@ private fun BackupCard(model: SettingsViewModel) {
 private fun ResetCard(model: SettingsViewModel) = Card(padding = PaddingValues(14.dp)) {
     Heading("Reset")
     Text(
-        "Deletes every entry, your total and your saving goals. Categories, theme and Gemini key stay.",
+        "Deletes every entry, your total, your saving goals and your repeating money. Categories, theme and Gemini key stay.",
         Modifier.padding(top = 2.dp, bottom = 10.dp), color = palette.muted, fontSize = 15.sp,
     )
     PillButton("Delete all records", model::askReset, Modifier.fillMaxWidth())

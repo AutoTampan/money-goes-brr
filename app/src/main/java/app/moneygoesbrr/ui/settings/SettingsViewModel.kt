@@ -139,6 +139,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         val snapshot = toRestore ?: return
         cancelRestore()
         graph.repo.replaceAll(snapshot)
+        graph.recordDue()
         message = "Restored ${entries(snapshot.entries.size)}"
     }
 
@@ -152,7 +153,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             val now = graph.repo.snapshot()
             val goals = now.goals.count { !it.closed }
-            if (now.entries.isEmpty() && now.goals.isEmpty() && now.total == null) {
+            if (now.entries.isEmpty() && now.goals.isEmpty() && now.total == null && now.repeats.isEmpty()) {
                 message = "There is nothing to delete"
                 return@launch
             }
@@ -160,7 +161,8 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
                 entries(now.entries.size),
                 if (goals == 0) null else if (goals == 1) "1 saving goal" else "$goals saving goals",
             ).joinToString(" and ")
-            resetQuestion = "This deletes $what, and “your money” starts over. You can’t undo it. " +
+            resetQuestion = "This deletes $what, and “your money” starts over. " +
+                (if (now.repeats.isEmpty()) "" else "Your repeating money stops too. ") + "You can’t undo it. " +
                 "To keep a copy, cancel and save a backup first."
         }
     }

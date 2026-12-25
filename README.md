@@ -5,6 +5,9 @@ money is left, what was spent each month, and on what. The money left adds up by
 such as `masuk 500rb` or `gaji 5jt`. Tap it to correct it. The same box answers questions, such as
 `can i buy headphones 300k`. The eye button hides every amount.
 
+Settings has **Repeating money** for a salary, rent or a subscription. The app records these every month, the next
+time it is opened on or after their day, and says so with an Undo. The form for a new entry can make it repeat too.
+
 The Saving page holds goals. `add 100k to laptop` or `nabung 100rb` moves money from "your money" into a goal,
 and `take 50k from laptop` moves it back. The app only keeps count and never moves real money.
 
@@ -39,7 +42,7 @@ On the free plan, Google uses what it gets to improve its products. The key is s
 Settings, then **Save backup**. Choose Google Drive to keep the file off the phone. **Restore** replaces
 everything on the phone with the file. Files without a typed total, such as those from 1.0, count it from the entries. The Gemini key is not in the backup.
 
-Settings, then **Delete all records** empties the app: entries, the total and the saving goals. It asks first and
+Settings, then **Delete all records** empties the app: entries, the total, the saving goals and the repeating money. It asks first and
 can't be undone. Categories, the theme and the Gemini key stay.
 
 ## Building
