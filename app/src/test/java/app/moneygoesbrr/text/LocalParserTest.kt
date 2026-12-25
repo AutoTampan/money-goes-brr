@@ -34,6 +34,16 @@ class LocalParserTest {
         assertEquals(out(50_000, "tax 2025", 3), parse("tax 2025 50k"))
     }
 
+    @Test fun readsMoneyComingIn() {
+        fun got(amount: Long, what: String) = Ready(Draft(amount, Direction.IN, what, 9, today))
+        assertEquals(got(500_000, "masuk"), parse("masuk 500rb"))
+        assertEquals(got(1_000_000, "uang masuk"), parse("uang masuk 1jt"))
+        assertEquals(got(500_000, "add"), parse("add 500k"))
+        assertEquals(got(500_000, "tambah uang"), parse("tambah uang 500k"))
+        // Anything more needs the AI, and only words for money don't say which way it went.
+        listOf("masuk zorp 50k", "add zorp 50k", "uang 50k").forEach { assertEquals(it, NeedsAi(it), parse(it)) }
+    }
+
     @Test fun asksWhenThereIsNoClearAmount() {
         assertEquals(AskAmount("coffee"), parse("coffee"))
         assertEquals(AskAmount("coffee 15"), parse("coffee 15"))

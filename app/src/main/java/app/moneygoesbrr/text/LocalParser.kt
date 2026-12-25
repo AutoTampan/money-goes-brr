@@ -66,6 +66,9 @@ class LocalParser(private val categories: List<Category>, private val history: M
         history[description.lowercase()]?.let { id ->
             categories.find { it.id == id }?.let { return it }
         }
+        if (words.any { it in COMING_IN_WORDS } && words.all { it in COMING_IN_WORDS || it in MONEY_WORDS }) {
+            return categories.find { it.isOther && it.direction == Direction.IN }
+        }
         val keys = words.mapNotNull { WORDS[it] ?: WORDS[it.removeSuffix("s")] }.toMutableSet()
         val gotPaid = GOT_PAID.containsMatchIn(description)
         if (gotPaid) keys += "salary"

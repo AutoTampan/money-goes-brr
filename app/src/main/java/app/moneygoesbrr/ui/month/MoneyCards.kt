@@ -38,6 +38,7 @@ import app.moneygoesbrr.ui.parts.Icons
 import app.moneygoesbrr.ui.parts.MoneyText
 import app.moneygoesbrr.ui.parts.PillButton
 import app.moneygoesbrr.ui.parts.RoundButton
+import app.moneygoesbrr.ui.parts.TextAction
 import app.moneygoesbrr.ui.theme.palette
 
 internal val outside = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
@@ -110,9 +111,14 @@ fun UnsureCard(model: MonthViewModel) {
     }
 }
 
-/** Sets or corrects the total. [now] fills the field, unless amounts are hidden. */
+/**
+ * Sets or corrects the total. [now] fills the field, unless amounts are hidden. [onCount] forgets a typed
+ * total, and is null when there is none.
+ */
 @Composable
-fun MoneyDialog(now: Long?, inGoals: Long, onSave: (Long) -> Unit, onClose: () -> Unit) = AppDialog("Your money", onClose) {
+fun MoneyDialog(
+    now: Long?, inGoals: Long, onSave: (Long) -> Unit, onCount: (() -> Unit)?, onClose: () -> Unit,
+) = AppDialog("Your money", onClose) {
     var typed by rememberSaveable { mutableStateOf(now?.coerceAtLeast(0)?.toString().orEmpty()) }
     val amount = readTotal(typed)
     val save = { if (amount != null) { onSave(amount); onClose() } }
@@ -120,11 +126,13 @@ fun MoneyDialog(now: Long?, inGoals: Long, onSave: (Long) -> Unit, onClose: () -
         typed, { typed = it }, "Your money", "Rp2.000.000", save, number = true, transformation = RupiahTransformation,
     )
     Text(
-        "Everything you have right now: cash, bank and e-wallets together. What you add from now on changes it.",
+        "This adds up by itself from the money you put in and spend. To correct it, type everything you have " +
+            "right now: cash, bank and e-wallets together.",
         color = palette.muted, fontSize = 15.sp,
     )
     if (inGoals > 0) {
         MoneyText("Leave out the ${formatRupiah(inGoals)} in your goals.", color = palette.muted, fontSize = 15.sp)
     }
+    onCount?.let { TextAction("Count from my entries", { it(); onClose() }) }
     DialogButtons(onClose, "Save", save, ready = amount != null)
 }

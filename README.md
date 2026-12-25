@@ -1,7 +1,8 @@
 # money goes brr
 
 A personal Android app for money in and out. Type `coffee 15k` and it is recorded. It shows how much
-money is left, what was spent each month, and on what. The same box answers questions, such as
+money is left, what was spent each month, and on what. The money left adds up by itself once money came in,
+such as `masuk 500rb` or `gaji 5jt`. Tap it to correct it. The same box answers questions, such as
 `can i buy headphones 300k`. The eye button hides every amount.
 
 The Saving page holds goals. `add 100k to laptop` or `nabung 100rb` moves money from "your money" into a goal,
@@ -36,7 +37,7 @@ On the free plan, Google uses what it gets to improve its products. The key is s
 ## Backup
 
 Settings, then **Save backup**. Choose Google Drive to keep the file off the phone. **Restore** replaces
-everything on the phone with the file. Files from 1.0 have no total, so set it again after restoring one. The Gemini key is not in the backup.
+everything on the phone with the file. Files without a typed total, such as those from 1.0, count it from the entries. The Gemini key is not in the backup.
 
 ## Building
 

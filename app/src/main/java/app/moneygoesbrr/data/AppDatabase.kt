@@ -46,7 +46,7 @@ data class EntryRow(
     @ColumnInfo(defaultValue = "0") val fromGoal: Long = 0,
 )
 
-/** The one row holds what the person had when they last set it. */
+/** The one row holds what the person had when they last set it. There is none until they do. */
 @Entity(tableName = "money")
 data class MoneyRow(@PrimaryKey val id: Long, val amount: Long, val day: LocalDate, val setAt: Long)
 
@@ -101,18 +101,26 @@ interface MoneyDao {
     suspend fun firstDay(): LocalDate?
 
     /**
-     * What is left now, or null when no total was set. Entries and saving moves the total already
-     * counted are left out.
+     * What is left now. It starts from the total the person set, and leaves out the entries and saving
+     * moves that total already counted. Without one it starts from zero and counts everything, or is null
+     * while no money came in, because spending alone doesn't say what is left.
      */
     @Query(
-        """SELECT money.amount + COALESCE((
+        """SELECT start.amount + COALESCE((
              SELECT SUM(CASE direction WHEN 'IN' THEN entries.amount ELSE -entries.amount END) FROM entries
-             WHERE entries.createdAt > money.setAt AND entries.date >= money.day
+             WHERE entries.createdAt > start.setAt AND entries.date >= start.day
            ), 0) - COALESCE((
-             SELECT SUM(moves.amount) FROM moves WHERE moves.at > money.setAt AND moves.day >= money.day
-           ), 0) FROM money""",
+             SELECT SUM(moves.amount) FROM moves WHERE moves.at > start.setAt AND moves.day >= start.day
+           ), 0) FROM (
+             SELECT amount, day, setAt FROM money
+             UNION ALL SELECT 0, '', -1 WHERE NOT EXISTS (SELECT * FROM money)
+               AND EXISTS (SELECT * FROM entries WHERE direction = 'IN')
+           ) AS start""",
     )
     fun moneyLeft(): Flow<Long?>
+
+    @Query("SELECT EXISTS(SELECT * FROM money)")
+    fun hasMoney(): Flow<Boolean>
 
     @Query("SELECT * FROM money")
     suspend fun moneyNow(): MoneyRow?

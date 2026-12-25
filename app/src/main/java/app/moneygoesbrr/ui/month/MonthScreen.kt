@@ -122,6 +122,7 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
     val update by model.updater.state.collectAsStateWithLifecycle()
     var settingMoney by rememberSaveable { mutableStateOf(false) }
     val goals by model.goals.collectAsStateWithLifecycle()
+    val hasTotal by model.hasTotal.collectAsStateWithLifecycle()
     val tab by model.tab.collectAsStateWithLifecycle()
     val hasNews = !recorded.isEmpty || model.asks.isNotEmpty() || model.unused.isNotEmpty()
 
@@ -184,7 +185,10 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
         if (!WindowInsets.isImeVisible) BottomBar(tab, model::show)
     }
     if (settingMoney) {
-        MoneyDialog(totals?.money.takeIf { !hidden }, goals.orEmpty().sumOf { it.saved }, model::setTotal) { settingMoney = false }
+        MoneyDialog(
+            totals?.money.takeIf { !hidden }, goals.orEmpty().sumOf { it.saved }, model::setTotal,
+            if (hasTotal) model::clearTotal else null,
+        ) { settingMoney = false }
     }
     model.needsConsent?.let {
         QuestionDialog(

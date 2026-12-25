@@ -189,6 +189,29 @@ class MoneyRepositoryTest {
         assertEquals(0L, money())
     }
 
+    @Test fun moneyAddsUpByItselfOnceSomeCameIn() = runBlocking {
+        repo.add(listOf(draft(15_000, day = 20)))
+        assertNull("Spending alone doesn't say what is left", money())
+        val pay = repo.add(listOf(Draft(500_000, IN, "masuk", id("Other", IN), today))).single()
+        assertEquals(485_000L, money())
+        repo.add(listOf(draft(35_000)))
+        assertEquals(450_000L, money())
+        repo.delete(listOf(pay))
+        assertNull(money())
+    }
+
+    @Test fun aTypedTotalWinsUntilItIsCleared() = runBlocking {
+        repo.add(listOf(Draft(500_000, IN, "masuk", id("Other", IN), today)))
+        assertEquals(false, repo.hasTotal().first())
+        repo.setTotal(2_000_000, today)
+        assertEquals(true, repo.hasTotal().first())
+        assertEquals(2_000_000L, money())
+        repo.add(listOf(Draft(100_000, IN, "masuk", id("Other", IN), today)))
+        assertEquals(2_100_000L, money())
+        repo.clearTotal()
+        assertEquals(600_000L, money())
+    }
+
     @Test fun theTotalAlreadyCountsWhatCameBefore() = runBlocking {
         val before = repo.add(listOf(draft(15_000))).single()
         repo.setTotal(100_000, today)
