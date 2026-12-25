@@ -1,8 +1,8 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
-  "file": "money-goes-brr-1.6.apk",
-  "size": 10704851,
-  "sha256": "5803ba2be984062698f173bb34c2a0e516f03060f3e5b7e33b05c654ff9382e7",
-  "notes": "New reset button in Settings that deletes all your records at once."
+  "versionCode": 8,
+  "versionName": "1.7",
+  "file": "money-goes-brr-1.7.apk",
+  "size": 10737619,
+  "sha256": "c7a51fc027c1c964683150cd37baf294a0dc5da51172b77d9b80b2134611d225",
+  "notes": "Salary, rent and other money can now repeat by itself every month."
 }

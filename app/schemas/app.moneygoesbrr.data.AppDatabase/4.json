@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "9d2eea461704e38cc632fb500eb21275",
+    "identityHash": "772090b1e29bde1b63972709462a1c1f",
     "entities": [
       {
         "tableName": "categories",
@@ -289,8 +289,8 @@
         ]
       },
       {
-        "tableName": "chat",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `mine` INTEGER NOT NULL, `text` TEXT NOT NULL, `day` TEXT NOT NULL)",
+        "tableName": "repeats",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `amount` INTEGER NOT NULL, `direction` TEXT NOT NULL, `description` TEXT NOT NULL, `categoryId` INTEGER NOT NULL, `day` INTEGER NOT NULL, `next` TEXT NOT NULL, FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
         "fields": [
           {
             "fieldPath": "id",
@@ -299,20 +299,38 @@
             "notNull": true
           },
           {
-            "fieldPath": "mine",
-            "columnName": "mine",
+            "fieldPath": "amount",
+            "columnName": "amount",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "text",
-            "columnName": "text",
+            "fieldPath": "direction",
+            "columnName": "direction",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoryId",
+            "columnName": "categoryId",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "day",
             "columnName": "day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "next",
+            "columnName": "next",
             "affinity": "TEXT",
             "notNull": true
           }
@@ -322,42 +340,36 @@
           "columnNames": [
             "id"
           ]
-        }
-      },
-      {
-        "tableName": "chat_notes",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `text` TEXT NOT NULL, `upTo` INTEGER NOT NULL, PRIMARY KEY(`id`))",
-        "fields": [
+        },
+        "indices": [
           {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "text",
-            "columnName": "text",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "upTo",
-            "columnName": "upTo",
-            "affinity": "INTEGER",
-            "notNull": true
+            "name": "index_repeats_categoryId",
+            "unique": false,
+            "columnNames": [
+              "categoryId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_repeats_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
           }
         ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "id"
-          ]
-        }
+        "foreignKeys": [
+          {
+            "table": "categories",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "categoryId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9d2eea461704e38cc632fb500eb21275')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '772090b1e29bde1b63972709462a1c1f')"
     ]
   }
 }

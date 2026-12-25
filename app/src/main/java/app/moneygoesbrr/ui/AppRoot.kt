@@ -62,6 +62,10 @@ import app.moneygoesbrr.ui.intro.Intro
 import app.moneygoesbrr.ui.month.MonthScreen
 import app.moneygoesbrr.ui.month.MonthViewModel
 import app.moneygoesbrr.ui.parts.LocalAmountsHidden
+import app.moneygoesbrr.ui.repeats.RepeatFormScreen
+import app.moneygoesbrr.ui.repeats.RepeatFormViewModel
+import app.moneygoesbrr.ui.repeats.RepeatsScreen
+import app.moneygoesbrr.ui.repeats.RepeatsViewModel
 import app.moneygoesbrr.ui.settings.SettingsScreen
 import app.moneygoesbrr.ui.settings.SettingsViewModel
 import app.moneygoesbrr.ui.theme.AppTheme
@@ -78,6 +82,8 @@ sealed interface Route {
     @Serializable data class Goal(val id: Long) : Route
     @Serializable data class GoalForm(val id: Long = 0) : Route
     @Serializable data object Settings : Route
+    @Serializable data object Repeats : Route
+    @Serializable data class RepeatForm(val id: Long = 0) : Route
 }
 
 /** A short message at the bottom, with an optional action such as Undo. */
@@ -112,7 +118,7 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
         Box(Modifier.fillMaxSize().pageBackground()) {
             val snackbar = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
-            Pages(graph) { message ->
+            fun show(message: Message) {
                 scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
                     val duration = if (message.action == null) SnackbarDuration.Short else SnackbarDuration.Long
@@ -120,6 +126,10 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
                     if (result == SnackbarResult.ActionPerformed) message.onAction()
                 }
             }
+            LifecycleEventEffect(Lifecycle.Event.ON_START) {
+                scope.launch { recordedMessage(graph)?.let(::show) }
+            }
+            Pages(graph, ::show)
             AnimatedVisibility(
                 intro, enter = EnterTransition.None, exit = fadeOut(tween(350)) + scaleOut(tween(350), 1.08f),
             ) { Intro { intro = false } }
@@ -136,6 +146,14 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
         }
         }
     }
+}
+
+/** Records the repeating money that is due, and says so. */
+private suspend fun recordedMessage(graph: AppGraph): Message? {
+    val entries = graph.recordDue()
+    if (entries.isEmpty()) return null
+    val what = entries.singleOrNull()?.let { "“${it.description}”" } ?: "${entries.size} repeating entries"
+    return Message("Recorded $what by itself", "Undo") { graph.repo.delete(entries.map { it.id }) }
 }
 
 @Composable
@@ -190,7 +208,12 @@ private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
             }
         }
         composable<Route.Settings> {
-            SettingsScreen(viewModel { SettingsViewModel(graph) }, nav::back, show)
+            SettingsScreen(viewModel { SettingsViewModel(graph) }, nav::open, nav::back, show)
+        }
+        composable<Route.Repeats> { RepeatsScreen(viewModel { RepeatsViewModel(graph) }, nav::open, nav::back) }
+        composable<Route.RepeatForm> { entry ->
+            val id = entry.toRoute<Route.RepeatForm>().id
+            RepeatFormScreen(viewModel { RepeatFormViewModel(graph, createSavedStateHandle(), id) }, nav::back, show)
         }
     }
 }

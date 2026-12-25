@@ -253,6 +253,8 @@ class GeminiClient(
             - Write in the language of the question, English or Indonesian.
             - money_now does not include what is in "saving_goals". "needed_per_month" is what to save each
               month to reach a goal in time, and "on_track" compares it with what they save now.
+            - "repeats_every_month" is money that comes in or goes out by itself each month. It is not in money_now
+              until its "next" day.
             - If money_now is missing, say that setting "Your money" in the app gives a better answer.
             - You can't change anything. If they want to record something, say they can type it on Home, such as
               "coffee 15k".

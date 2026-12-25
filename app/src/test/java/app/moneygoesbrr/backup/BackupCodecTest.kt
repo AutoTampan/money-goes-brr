@@ -8,6 +8,7 @@ import app.moneygoesbrr.model.Direction.OUT
 import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.model.Goal
 import app.moneygoesbrr.model.GoalMove
+import app.moneygoesbrr.model.Repeat
 import app.moneygoesbrr.model.Snapshot
 import app.moneygoesbrr.model.Total
 import app.moneygoesbrr.testCategories
@@ -37,8 +38,8 @@ class BackupCodecTest {
 
     @Test fun readsBackupsFromVersionOne() {
         // Exactly what 1.0 wrote: version 1, and no total.
-        val old = good.replace(Regex(""""version":\s*3"""), "\"version\": 1").replace(Regex(""",\s*"(total|fromGoal|goals|moves)":\s*(null|0|\[\])"""), "")
-        assertEquals(false, Regex("total|oal|moves").containsMatchIn(old))
+        val old = good.replace(Regex(""""version":\s*5"""), "\"version\": 1").replace(Regex(""",\s*"(total|fromGoal|goals|moves|repeats|chat)":\s*(null|0|\[\])"""), "")
+        assertEquals(false, Regex("total|oal|moves|repeats").containsMatchIn(old))
         assertEquals(snapshot, BackupCodec.decode(old))
     }
 
@@ -70,10 +71,20 @@ class BackupCodecTest {
         refuses(snapshot.copy(chat = Chat(messages + messages)))
     }
 
+    @Test fun keepsRepeats() {
+        val repeat = Repeat(1, 5_000_000, IN, "gaji", 8, 31, LocalDate.of(2027, 1, 31))
+        val repeating = snapshot.copy(repeats = listOf(repeat))
+        assertEquals(repeating, BackupCodec.decode(BackupCodec.encode(repeating)))
+        refuses(snapshot.copy(repeats = listOf(repeat.copy(categoryId = 1))))
+        refuses(snapshot.copy(repeats = listOf(repeat.copy(amount = 0))))
+        refuses(snapshot.copy(repeats = listOf(repeat.copy(day = 32))))
+        refuses(snapshot.copy(repeats = listOf(repeat.copy(next = LocalDate.of(1, 1, 1)))))
+    }
+
     @Test fun refusesOtherFiles() {
         listOf("", "{}", "[]", "hello", good.take(good.length / 2),
             good.replace("money goes brr", "other app"),
-            good.replace(Regex(""""version":\s*4"""), "\"version\": 5")).forEach(::refuses)
+            good.replace(Regex(""""version":\s*5"""), "\"version\": 6")).forEach(::refuses)
     }
 
     @Test fun refusesRecordsThatDoNotFit() {

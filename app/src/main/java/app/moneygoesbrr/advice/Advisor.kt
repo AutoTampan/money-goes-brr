@@ -60,6 +60,7 @@ class Advisor(
     private suspend fun figures(question: String, day: LocalDate): JsonObject = moneyFacts(
         question, day, repo.month(YearMonth.from(day)).first(), repo.money().first(), repo.usualPerDay(day),
         repo.goals().first().map { GoalFigures(it, savedPerMonth(repo.movesOf(it.goal.id).first(), day)) },
+        repo.repeats().first(),
     )
 
     companion object {

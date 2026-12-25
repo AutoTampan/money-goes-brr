@@ -4,7 +4,9 @@ import app.moneygoesbrr.model.CategoryTotal
 import app.moneygoesbrr.model.Goal
 import app.moneygoesbrr.model.GoalMove
 import app.moneygoesbrr.model.GoalProgress
+import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.MonthSummary
+import app.moneygoesbrr.model.Repeat
 import app.moneygoesbrr.testCategories
 import java.time.LocalDate
 import java.time.YearMonth
@@ -49,6 +51,15 @@ class MoneyFactsTest {
         assertEquals("false", goal(949_999)["on_track"])
         assertEquals("true", goal(950_000)["on_track"])
         assertNull(facts("x")["saving_goals"])
+    }
+
+    @Test fun knowsWhatRepeats() {
+        val today = LocalDate.of(2026, 12, 25)
+        val salary = Repeat(1, 6_000_000, Direction.IN, "gaji", 8, 28, LocalDate.of(2026, 12, 28))
+        val known = moneyFacts("when is payday", today, summary, 0, null, repeats = listOf(salary))
+            .getValue("repeats_every_month").jsonArray.single().jsonObject
+        assertEquals("Rp6.000.000", known["amount"]!!.jsonPrimitive.content)
+        assertEquals("2026-12-28", known["next"]!!.jsonPrimitive.content)
     }
 
     @Test fun averageSaving() {

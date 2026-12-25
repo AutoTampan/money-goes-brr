@@ -3,6 +3,7 @@ package app.moneygoesbrr.advice
 import app.moneygoesbrr.model.GoalMove
 import app.moneygoesbrr.model.GoalProgress
 import app.moneygoesbrr.model.MonthSummary
+import app.moneygoesbrr.model.Repeat
 import app.moneygoesbrr.model.monthsLeft
 import app.moneygoesbrr.model.neededPerMonth
 import app.moneygoesbrr.text.findAmounts
@@ -23,7 +24,7 @@ import kotlinx.serialization.json.putJsonArray
  */
 fun moneyFacts(
     question: String, today: LocalDate, summary: MonthSummary, money: Long?, usualPerDay: Long?,
-    goals: List<GoalFigures> = emptyList(),
+    goals: List<GoalFigures> = emptyList(), repeats: List<Repeat> = emptyList(),
 ): JsonObject = buildJsonObject {
     put("today", "$today")
     put("days_left_in_month", today.lengthOfMonth() - today.dayOfMonth)
@@ -52,6 +53,17 @@ fun moneyFacts(
 
     if (goals.isNotEmpty()) putJsonArray("saving_goals") {
         goals.forEach { (progress, perMonth) -> addJsonObject { goalFacts(progress, perMonth, today) } }
+    }
+
+    if (repeats.isNotEmpty()) putJsonArray("repeats_every_month") {
+        repeats.forEach {
+            addJsonObject {
+                put("description", it.description)
+                put("amount", formatRupiah(it.amount))
+                put("direction", it.direction.name)
+                put("next", "${it.next}")
+            }
+        }
     }
 
     val asked = findAmounts(question).sumOf { it.value }
