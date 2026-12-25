@@ -80,6 +80,11 @@ class SettingsScreenTest {
         app.waitForText("Key saved.", substring = true)
         assertEquals("my-secret", runBlocking { app.graph.keys.key() })
         compose.onNodeWithText("my-secret", substring = true).assertDoesNotExist()
+        tap("Change")
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        tap("Remove")
+        app.waitForText("Add")
+        assertEquals(null, runBlocking { app.graph.keys.key() })
     }
 
     @Test fun restoreAsksFirst() {

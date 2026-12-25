@@ -68,9 +68,13 @@ class FormViewModel(
         )
     }
 
-    fun save(done: () -> Unit) = work {
-        val fields = fields ?: return@work
-        val amount = amount ?: return@work
+    fun save(done: () -> Unit) {
+        val fields = fields ?: return
+        val amount = amount ?: return
+        work { save(fields, amount, done) }
+    }
+
+    private suspend fun save(fields: Fields, amount: Long, done: () -> Unit) {
         val description = fields.description.trim().ifEmpty { categories.first { it.id == fields.categoryId }.name }
         when (val entry = original) {
             null -> graph.repo.add(listOf(Draft(amount, fields.direction, description, fields.categoryId, fields.date)))
@@ -82,10 +86,12 @@ class FormViewModel(
         done()
     }
 
-    fun delete(done: (Entry) -> Unit) = work {
-        val entry = original ?: return@work
-        graph.repo.delete(listOf(entry.id))
-        done(entry)
+    fun delete(done: (Entry) -> Unit) {
+        val entry = original ?: return
+        work {
+            graph.repo.delete(listOf(entry.id))
+            done(entry)
+        }
     }
 
     /** Called from the Undo message, after this page is gone. */
@@ -103,10 +109,11 @@ class FormViewModel(
         return Fields(way, amount, description, id ?: other(way), LocalDate.parse(date))
     }
 
+    /** Runs once. The page closes afterwards, and a second tap while it does must do nothing. */
     private fun work(block: suspend () -> Unit) {
         if (working) return
         working = true
-        viewModelScope.launch { try { block() } finally { working = false } }
+        viewModelScope.launch { block() }
     }
 
     private companion object { const val KEY = "fields" }

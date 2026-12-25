@@ -227,7 +227,7 @@ fun PlainField(
     readOnly = readOnly,
     textStyle = style.copy(color = palette.ink),
     keyboardOptions = keyboard,
-    keyboardActions = KeyboardActions { onDone?.invoke() },
+    keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions { onDone() },
     singleLine = true,
     visualTransformation = transformation,
     cursorBrush = SolidColor(palette.accentText),

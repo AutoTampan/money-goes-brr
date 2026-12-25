@@ -76,5 +76,12 @@ class TestApp(private val compose: ComposeContentTestRule) {
         compose.onAllNodes(hasTestTag("spent") and hasText(amount)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    fun waitFor(what: () -> Boolean) = compose.waitUntil(5_000) { what() }
+    fun waitUntil(text: String, count: Int) = compose.waitUntil(5_000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().size == count
+    }
+
+    fun waitFor(what: () -> Boolean) = compose.waitUntil(5_000) {
+        compose.waitForIdle()
+        what()
+    }
 }

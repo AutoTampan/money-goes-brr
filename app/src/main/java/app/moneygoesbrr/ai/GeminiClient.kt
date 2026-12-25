@@ -60,6 +60,7 @@ class GeminiClient(
             response.code == 401 || response.code == 403 -> throw AiException(AiProblem.BAD_KEY)
             response.code == 400 && text.contains("api key", ignoreCase = true) ->
                 throw AiException(AiProblem.BAD_KEY)
+            response.code == 404 -> throw AiException(AiProblem.NO_MODEL)
             response.code == 429 -> throw AiException(AiProblem.LIMIT)
             else -> throw AiException(AiProblem.UNREACHABLE)
         }

@@ -28,6 +28,9 @@ val WORDS: Map<String, String> = (
         words("salary", "gaji gajian salary")
     ).toMap()
 
+/** With these, a word like "salary" is money going out to someone else. */
+val PAYING_WORDS: Set<String> = setOf("paid", "pay", "paying", "bayar", "suster", "mbak", "bibi")
+
 /** Words that change what a line means, so the built-in words can't be trusted with it. */
 val AI_WORDS: Set<String> = """
     monday tuesday wednesday thursday friday saturday sunday
@@ -37,6 +40,7 @@ val AI_WORDS: Set<String> = """
     jan feb mar apr jun jul aug sep sept oct nov dec
     januari februari maret mei juni juli agustus oktober desember agu okt des
     ago lalu last lusa tomorrow besok next depan tanggal tgl
+    semalam from dari transfer return returned
     refund refunded sold sell jual terjual received receive terima diterima dapat dapet
     cashback bonus reimbursed reimburse reimbursement
     pembantu karyawan sopir supir satpam tukang art

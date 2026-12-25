@@ -71,13 +71,16 @@ private fun AppDialog(title: String, onClose: () -> Unit, content: @Composable (
 }
 
 @Composable
-private fun Buttons(onCancel: () -> Unit, main: String, onMain: () -> Unit, extra: @Composable () -> Unit = {}) = Row(
+private fun Buttons(
+    onCancel: () -> Unit, main: String, onMain: () -> Unit, ready: Boolean = true,
+    extra: @Composable () -> Unit = {},
+) = Row(
     Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
 ) {
     extra()
     Spacer(Modifier.weight(1f))
     PillButton("Cancel", onCancel)
-    PillButton(main, onMain, strong = true)
+    PillButton(main, onMain, strong = true, enabled = ready)
 }
 
 @Composable
@@ -109,14 +112,17 @@ fun QuestionDialog(title: String, question: String, action: String, onYes: () ->
 @Composable
 fun TextDialog(
     title: String, label: String, start: String, placeholder: String, help: String,
-    secret: Boolean = false, onSave: (String) -> Unit, onClose: () -> Unit,
+    secret: Boolean = false, onSave: (String) -> Unit, onClose: () -> Unit, onRemove: (() -> Unit)? = null,
 ) = AppDialog(title, onClose) {
     // The key isn't kept in saved state, because Android writes that to storage.
     var value by remember { mutableStateOf(start) }
-    val save = { onSave(value); onClose() }
+    val ready = !secret || value.isNotBlank()
+    val save = { if (ready) { onSave(value); onClose() } }
     Field(value, { value = it }, label, placeholder, save, secret)
     Text(help, color = palette.muted, fontSize = 15.sp)
-    Buttons(onClose, "Save", save)
+    Buttons(onClose, "Save", save, ready) {
+        if (onRemove != null) PillButton("Remove", { onRemove(); onClose() })
+    }
 }
 
 /** Adds a category, or renames or deletes [category]. */

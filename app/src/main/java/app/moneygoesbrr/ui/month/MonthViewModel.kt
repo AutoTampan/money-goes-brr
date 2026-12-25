@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.moneygoesbrr.AppGraph
 import app.moneygoesbrr.ai.AiProblem
+import app.moneygoesbrr.model.Ask
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.model.MonthSummary
@@ -23,16 +24,23 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** What the last Add did. It stays on screen until the next one. */
 data class Recorded(val entries: List<Pair<Entry, Category>>)
+
+/** A question on screen. [latest] ones came from the last Add, so Undo removes them too. */
+@Serializable
+data class OpenAsk(val id: Int, val ask: Ask, val latest: Boolean)
 
 /** The month travels with its totals, so the two never show out of step. */
 data class MonthTotals(val month: YearMonth, val summary: MonthSummary)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateHandle) : ViewModel() {
-    val today: LocalDate get() = graph.today()
+    var today: LocalDate by mutableStateOf(graph.today())
+        private set
 
     private val monthText = saved.getStateFlow(MONTH, YearMonth.from(today).toString())
     val month: StateFlow<YearMonth> = monthText.map(YearMonth::parse)
@@ -53,7 +61,11 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
 
     var text by mutableStateOf(saved.get<String>(TEXT).orEmpty())
         private set
-    var asks by mutableStateOf(emptyList<String>())
+
+    /** Questions stay until they are answered or closed. */
+    var asks by mutableStateOf(
+        saved.get<String>(ASKS)?.let { Json.decodeFromString<List<OpenAsk>>(it) }.orEmpty(),
+    )
         private set
     var unused by mutableStateOf(emptyList<Long>())
         private set
@@ -67,6 +79,18 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         saved[TEXT] = value
     }
 
+    private fun keepAsks(value: List<OpenAsk>) {
+        asks = value
+        saved[ASKS] = Json.encodeToString(value)
+    }
+
+    /** The app can stay open past midnight, and past the end of a month. */
+    fun refreshToday() {
+        val before = YearMonth.from(today)
+        today = graph.today()
+        if (monthText.value == "$before") saved[MONTH] = YearMonth.from(today).toString()
+    }
+
     fun moveMonth(by: Long) {
         val moved = month.value.plusMonths(by)
         if (moved <= YearMonth.from(today)) saved[MONTH] = moved.toString()
@@ -78,9 +102,12 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
             when (val result = graph.recorder.record(text)) {
                 is RecordResult.Done -> {
                     type("")
-                    asks = result.asks.distinct()
+                    val next = (asks.maxOfOrNull { it.id } ?: 0) + 1
+                    keepAsks(asks.map { it.copy(latest = false) } +
+                        result.asks.mapIndexed { index, ask -> OpenAsk(next + index, ask, latest = true) })
                     unused = result.unused
                     saved[IDS] = result.savedIds.toLongArray()
+                    refreshToday()
                     saved[MONTH] = YearMonth.from(today).toString()
                 }
                 is RecordResult.AiFailed -> problem = result.problem
@@ -88,12 +115,12 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         }
     }
 
-    fun answer(ask: String, typed: String) {
+    fun answer(open: OpenAsk, typed: String) {
         val amount = readAmount(typed) ?: return
         work {
-            when (val result = graph.recorder.answer(ask, amount)) {
+            when (val result = graph.recorder.answer(open.ask, amount)) {
                 is RecordResult.Done -> {
-                    asks = asks - ask
+                    skip(open)
                     saved[IDS] = savedIds.value + result.savedIds
                 }
                 is RecordResult.AiFailed -> problem = result.problem
@@ -101,10 +128,12 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         }
     }
 
+    fun skip(open: OpenAsk) = keepAsks(asks.filter { it.id != open.id })
+
     fun undo() = work {
         graph.repo.delete(savedIds.value.toList())
         saved[IDS] = longArrayOf()
-        asks = emptyList()
+        keepAsks(asks.filterNot { it.latest })
         unused = emptyList()
     }
 
@@ -122,5 +151,6 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         const val MONTH = "month"
         const val IDS = "ids"
         const val TEXT = "text"
+        const val ASKS = "asks"
     }
 }

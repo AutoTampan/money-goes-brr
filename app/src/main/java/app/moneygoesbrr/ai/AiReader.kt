@@ -14,7 +14,7 @@ data class AiEntry(
     val date: String,
 )
 
-enum class AiProblem { NO_KEY, BAD_KEY, LIMIT, UNREACHABLE }
+enum class AiProblem { NO_KEY, BAD_KEY, NO_MODEL, LIMIT, UNREACHABLE }
 
 class AiException(val problem: AiProblem, cause: Throwable? = null) : Exception(problem.name, cause)
 

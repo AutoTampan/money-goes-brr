@@ -1,6 +1,7 @@
 package app.moneygoesbrr.model
 
 import java.time.LocalDate
+import kotlinx.serialization.Serializable
 
 const val MAX_AMOUNT = 999_999_999_999L
 
@@ -22,6 +23,18 @@ data class Draft(
     val description: String,
     val categoryId: Long,
     val date: LocalDate,
+)
+
+/**
+ * A question about a missing amount. The AI may already know the rest, and then an answer
+ * only needs the amount. [date] is ISO text.
+ */
+@Serializable
+data class Ask(
+    val text: String,
+    val direction: Direction? = null,
+    val categoryId: Long? = null,
+    val date: String? = null,
 )
 
 sealed interface PartResult {

@@ -3,7 +3,9 @@ package app.moneygoesbrr.ui
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.lifecycle.SavedStateHandle
 import app.moneygoesbrr.TestApp
+import app.moneygoesbrr.ui.form.FormViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +53,21 @@ class EntriesAndFormTest {
         app.waitFor { app.entries.size == 1 }
         // An entry without a description is named after its category.
         assertEquals("Fun" to 500L, app.entries.single().let { it.description to it.amount })
+    }
+
+    @Test fun savingTwiceSavesOnce() {
+        app.start()
+        val form = FormViewModel(app.graph, SavedStateHandle(), 0)
+        app.waitFor { form.fields != null }
+        form.change(form.fields!!.copy(amount = "15000"))
+        var closed = 0
+        form.save { closed++ }
+        app.waitFor { closed == 1 }
+        compose.waitForIdle()
+        form.save { closed++ }
+        compose.waitForIdle()
+        Thread.sleep(200)
+        assertEquals(1 to 1, closed to app.entries.size)
     }
 
     @Test fun moneyInUsesItsOwnCategories() {

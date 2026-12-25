@@ -82,11 +82,33 @@ class MonthScreenTest {
         assertEquals(listOf("coffee" to 15_000L, "parking" to 5_000L), app.entries.map { it.description to it.amount })
     }
 
+    @Test fun questionsStayUntilAnsweredOrClosed() {
+        app.start()
+        app.add("coffee 15k, parking")
+        app.waitForText("How much was “parking”?")
+        app.add("lunch 20k, tea, tea")
+        app.waitUntil("How much was “tea”?", 2)
+        compose.onNodeWithText("How much was “parking”?").assertExists()
+        compose.onNodeWithText("Undo").performScrollTo().performClick()
+        app.waitUntil("How much was “tea”?", 0)
+        assertEquals(listOf("coffee"), app.entries.map { it.description })
+        compose.onNodeWithContentDescription("Skip parking").performScrollTo().performClick()
+        app.waitUntilGone("How much was “parking”?")
+    }
+
+    @Test @org.robolectric.annotation.Config(qualifiers = "w360dp-h420dp") fun questionIsInView() {
+        app.start()
+        app.add("coffee 15")
+        app.waitForText("How much was “coffee 15”?")
+        compose.mainClock.advanceTimeBy(1_500)
+        app.field("Amount for coffee 15").assertIsDisplayed().assertIsFocused()
+    }
+
     @Test fun showsNumbersThatWereNotUsed() {
         app.ai.answer = { listOf(AiEntry("tax", 50_000, "OUT", "Bills", "2026-12-25")) }
         app.start()
-        app.add("tax 2025 50k")
-        app.waitForText("Not recorded: 2.025")
+        app.add("tax 5000 50k")
+        app.waitForText("Not recorded: 5.000")
     }
 
     @Test fun movesBetweenMonths() {

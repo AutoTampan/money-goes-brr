@@ -8,7 +8,9 @@ import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.ai.AiReader
 import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.MoneyRepository
+import app.moneygoesbrr.model.Ask
 import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.record.RecordResult.AiFailed
 import app.moneygoesbrr.record.RecordResult.Done
 import java.time.LocalDate
@@ -46,7 +48,7 @@ class EntryRecorderTest {
 
     @Test fun asksForAMissingAmount() {
         val done = record("coffee 15k, parking") as Done
-        assertEquals(listOf("parking"), done.asks)
+        assertEquals(listOf(Ask("parking")), done.asks)
         assertEquals(listOf("coffee" to 15_000L), saved())
         assertEquals(emptyList<String>(), asked)
     }
@@ -65,6 +67,21 @@ class EntryRecorderTest {
         assertEquals(emptyList<Any>(), saved())
     }
 
+    @Test fun aDaySaidOnceMayMeanTheWholeLine() {
+        answer = { emptyList() }
+        listOf("yesterday coffee 15k and lunch 20k", "coffee 15k, lunch 20k yesterday").forEach { record(it) }
+        assertEquals(2, asked.size)
+        record("coffee 15k yesterday, lunch 20k yesterday")
+        assertEquals(2, asked.size)
+    }
+
+    @Test fun anAnswerKeepsWhatTheAiAlreadyKnew() {
+        val friday = LocalDate.of(2026, 12, 18)
+        runBlocking { recorder.answer(Ask("shirt", Direction.IN, 9, "$friday"), 200_000) }
+        val entry = runBlocking { repo.snapshot().entries.single() }
+        assertEquals(listOf(Direction.IN, 9L, friday), listOf(entry.direction, entry.categoryId, entry.date))
+    }
+
     @Test fun blankLineDoesNothing() =
         assertEquals(Done(emptyList(), emptyList(), emptyList()), record("  "))
 
@@ -79,21 +96,21 @@ class EntryRecorderTest {
     @Test fun answeringAQuestionSavesIt() {
         val cases = listOf("parking" to "parking", "coffee 15" to "coffee", "laptop 5m" to "laptop",
             "2 coffees" to "2 coffees")
-        cases.forEach { (ask, _) -> runBlocking { recorder.answer(ask, 500) } }
+        cases.forEach { (ask, _) -> runBlocking { recorder.answer(Ask(ask), 500) } }
         assertEquals(cases.map { it.second to 500L }, saved())
         assertEquals(emptyList<String>(), asked)
     }
 
     @Test fun answeringAboutAnUnknownThingAsksTheAi() {
         answer = { listOf(AiEntry("zorp", 5_000, "OUT", "Fun", "2026-12-25")) }
-        runBlocking { recorder.answer("zorp", 5_000) }
+        runBlocking { recorder.answer(Ask("zorp"), 5_000) }
         assertEquals(listOf("zorp Rp5000"), asked)
         assertEquals(listOf("zorp" to 5_000L), saved())
     }
 
     @Test fun anAnswerIsSavedEvenWhenTheAiMakesNoSense() {
         answer = { emptyList() }
-        runBlocking { recorder.answer("zorp 10k", 5_000) }
+        runBlocking { recorder.answer(Ask("zorp 10k"), 5_000) }
         assertEquals(listOf("zorp" to 5_000L), saved())
     }
 }

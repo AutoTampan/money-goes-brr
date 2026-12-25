@@ -21,6 +21,7 @@ object Icons {
     val Right = icon("M9 5l7 7-7 7")
     val Up = icon("M12 19V5M6 11l6-6 6 6")
     val Plus = icon("M12 5v14M5 12h14")
+    val Close = icon("M6 6l12 12M18 6L6 18")
     val Calendar = icon("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4")
 
     val Cup = icon("M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3")

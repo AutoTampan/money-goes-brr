@@ -107,6 +107,10 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
                     if (result == SnackbarResult.ActionPerformed) message.onAction()
                 }
             }
+            AnimatedVisibility(
+                intro, enter = EnterTransition.None, exit = fadeOut(tween(350)) + scaleOut(tween(350), 1.08f),
+            ) { Intro { intro = false } }
+            // Above the intro, so "Backup saved" is seen after a long visit to the file picker.
             SnackbarHost(
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 84.dp),
@@ -116,9 +120,6 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
                     contentColor = palette.ink, actionColor = palette.accentText,
                 )
             }
-            AnimatedVisibility(
-                intro, enter = EnterTransition.None, exit = fadeOut(tween(350)) + scaleOut(tween(350), 1.08f),
-            ) { Intro { intro = false } }
         }
     }
 }

@@ -1,5 +1,6 @@
 package app.moneygoesbrr.ai
 
+import app.moneygoesbrr.model.Ask
 import app.moneygoesbrr.model.Direction.IN
 import app.moneygoesbrr.model.Direction.OUT
 import app.moneygoesbrr.model.Draft
@@ -18,17 +19,17 @@ class AiAnswerCheckTest {
     private fun fun_(what: String, amount: Long) = Draft(amount, OUT, what, 6, today)
 
     @Test fun reportsNumbersNobodyUsed() = assertEquals(
-        CheckedAnswer(listOf(Draft(50_000, OUT, "tax", 3, today)), emptyList(), listOf(2025L)),
-        check("tax 2025 50k", entry("tax", 50_000, category = "Bills")),
+        CheckedAnswer(listOf(Draft(50_000, OUT, "tax", 3, today)), emptyList(), listOf(5_000L)),
+        check("tax 5000 50k", entry("tax", 50_000, category = "Bills")),
     )
 
     @Test fun refusesAnAmountThatWasNotTyped() = assertEquals(
-        CheckedAnswer(emptyList(), listOf("zorp"), listOf(10_000L)),
-        check("zorp 10k", entry("zorp", 100_000)),
+        CheckedAnswer(emptyList(), listOf(Ask("zorp", OUT, 6, "2026-12-24")), listOf(10_000L)),
+        check("zorp 10k", entry("zorp", 100_000, date = "2026-12-24")),
     )
 
     @Test fun usesEachAmountOnce() = assertEquals(
-        CheckedAnswer(listOf(fun_("a", 10_000), fun_("b", 10_000)), listOf("c"), emptyList()),
+        CheckedAnswer(listOf(fun_("a", 10_000), fun_("b", 10_000)), listOf(Ask("c", OUT, 6, "2026-12-25")), emptyList()),
         check("a 10k b 10k", entry("a", 10_000), entry("b", 10_000), entry("c", 10_000)),
     )
 
@@ -43,12 +44,12 @@ class AiAnswerCheckTest {
     @Test fun asksWhenDateOrDirectionIsWrong() {
         listOf(entry("x", 10_000, date = "2026-12-26"), entry("x", 10_000, date = "soon"),
             entry("x", 10_000, direction = "SIDEWAYS")).forEach {
-            assertEquals(CheckedAnswer(emptyList(), listOf("x"), listOf(10_000L)), check("x 10k", it))
+            assertEquals(CheckedAnswer(emptyList(), listOf(Ask("x")), listOf(10_000L)), check("x 10k", it))
         }
     }
 
     @Test fun emptyAnswerAsksAboutTheLine() = assertEquals(
-        CheckedAnswer(emptyList(), listOf("zorp 10k"), emptyList()), check(" zorp 10k "),
+        CheckedAnswer(emptyList(), listOf(Ask("zorp 10k")), emptyList()), check(" zorp 10k "),
     )
 
     @Test fun blankDescriptionUsesTheCategoryName() =

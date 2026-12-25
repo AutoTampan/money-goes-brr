@@ -119,6 +119,7 @@ private fun SettingsDialog(dialog: Open, model: SettingsViewModel, close: () -> 
         "Gemini key", "Gemini key", "", "Paste your key",
         "Google gives you a free key at aistudio.google.com/apikey.", secret = true,
         onSave = model::saveKey, onClose = close,
+        onRemove = if (model.hasKey == true) ({ model.saveKey(null) }) else null,
     )
     Open.Model -> TextDialog(
         "Gemini model", "Model name", model.modelName, "",

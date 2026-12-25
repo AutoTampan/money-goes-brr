@@ -148,6 +148,16 @@ class MoneyRepositoryTest {
         repo.add(listOf(draft(1)))
         repo.deleteCategory(id("Pets"))
         repo.replaceAll(saved)
-        assertEquals(saved, repo.snapshot())
+        val restored = repo.snapshot()
+        assertEquals(saved.categories, restored.categories)
+        assertEquals(saved.entries.map { it.copy(id = 0) }, restored.entries.map { it.copy(id = 0) })
+    }
+
+    @Test fun restoredEntriesNeverReuseAnId() = runBlocking {
+        val backup = repo.apply { add(listOf(draft(15_000))) }.snapshot()
+        val typed = repo.add(listOf(draft(1))) + backup.entries.map { it.id }
+        repo.replaceAll(backup)
+        repo.delete(typed) // What Undo on the month screen would do.
+        assertEquals(1, repo.snapshot().entries.size)
     }
 }

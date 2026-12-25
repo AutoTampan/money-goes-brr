@@ -6,7 +6,7 @@ private val AND = Regex("""\s+(?:and|dan)\s+""", RegexOption.IGNORE_CASE)
 
 /** Splits one typed line into the parts that each describe one entry. */
 fun splitLine(line: String): List<String> =
-    line.split(BREAK).flatMap(::splitAtAnd).map(String::trim).filter(String::isNotEmpty)
+    line.split(BREAK).flatMap(::splitAtAnd).map(String::trim).filter { it.any(Char::isLetterOrDigit) }
 
 /** Splits at "and" only when both sides have an amount, so "bread and butter 20k" stays whole. */
 private fun splitAtAnd(part: String): List<String> {

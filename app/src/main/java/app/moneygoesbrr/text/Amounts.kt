@@ -14,11 +14,15 @@ private val AMOUNT = Regex(
 )
 private val PLAIN = Regex("""\d+""")
 private val THOUSANDS = Regex("""\d{1,3}(?:(?:\.\d{3})+|(?:,\d{3})+)""")
+private val YEAR = Regex("20(?!00)\\d\\d")
+private val UNCLEAR_UNIT =
+    Regex("""\s*(?:m|mio|mn|million|miliar|milyar|thousand|ribuan|jutaan)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
 private val DECIMAL = Regex("""\d+(?:[.,]\d{1,2})?""")
 
 /** Finds the amounts in [text]. Numbers that could mean something else are left out. */
 fun findAmounts(text: String): List<AmountMatch> = AMOUNT.findAll(text).mapNotNull { match ->
     val (prefix, number, unit) = match.destructured
+    if (unit.isEmpty() && UNCLEAR_UNIT.matchesAt(text, match.range.last + 1)) return@mapNotNull null
     amount(number, unit.lowercase(), hasPrefix = prefix.isNotEmpty())
         ?.let { AmountMatch(it, match.range) }
 }.toList()
@@ -30,11 +34,15 @@ private fun amount(number: String, unit: String, hasPrefix: Boolean): Long? {
             val times = if (unit == "jt" || unit == "juta") 1_000_000L else 1_000L
             BigDecimal(number.replace(',', '.')) * BigDecimal(times)
         }
+        // A phone number, or a year.
+        number.length > 1 && number.startsWith('0') -> return null
+        !hasPrefix && YEAR.matches(number) -> return null
         PLAIN.matches(number) || THOUSANDS.matches(number) ->
             BigDecimal(number.filter(Char::isDigit))
         else -> return null
     }
-    val lowest = if (unit.isEmpty() && !hasPrefix) 1_000L else 1L
+    // "coffee 15" and "Rp 25" most likely mean thousands, so they are too unclear to record.
+    val lowest = if (unit.isNotEmpty()) 1L else if (hasPrefix) 100L else 1_000L
     if (value < BigDecimal(lowest) || value > BigDecimal(MAX_AMOUNT)) return null
     return value.toLong()
 }

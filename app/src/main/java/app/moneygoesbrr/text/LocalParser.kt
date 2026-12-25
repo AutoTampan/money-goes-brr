@@ -11,13 +11,20 @@ private val YESTERDAY = wholeWords("yesterday|kemarin|kemaren")
 private val CURRENCY = wholeWords("rp|rupiah|idr")
 private val GOT_PAID = wholeWords("got paid")
 private val AND = wholeWords("and|dan")
-private val DATE = Regex("""\d{1,4}[/-]\d{1,2}""")
+/** Dates such as "25/12", "on 24", "the 24th" and "the day before yesterday". */
+private val DATE = Regex(
+    """\d{1,4}[/-]\d{1,2}|(?<!\p{L})on\s+(?:the\s+)?\d|\d(?:st|nd|rd|th)(?!\p{L})|day before|tadi malam""",
+    RegexOption.IGNORE_CASE,
+)
 private val LEFTOVER_FOR = Regex("""\s+(?:for|seharga)$""", RegexOption.IGNORE_CASE)
 private val WORD = Regex("""[\p{L}\d]+""")
 private val EDGES = charArrayOf(' ', ',', '.', ';', ':', '-', '=', '@')
 
 private fun wholeWords(options: String) =
     Regex("""(?<![\p{L}\d])(?:$options)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
+
+/** Whether [part] says today or yesterday. */
+fun namesADay(part: String): Boolean = TODAY.containsMatchIn(part) || YESTERDAY.containsMatchIn(part)
 
 /**
  * Reads simple parts without the AI. It only answers when it is sure.
@@ -42,7 +49,7 @@ class LocalParser(private val categories: List<Category>, private val history: M
 
         val hardToRead = description.isEmpty() ||
             (saysToday && saysYesterday) ||
-            DATE.containsMatchIn(description) ||
+            DATE.containsMatchIn(part) ||
             words.any { it in AI_WORDS } ||
             // "kopi 15 dan roti 5k" may be two entries.
             (AND.containsMatchIn(description) && words.any { it.all(Char::isDigit) })
@@ -60,7 +67,9 @@ class LocalParser(private val categories: List<Category>, private val history: M
             categories.find { it.id == id }?.let { return it }
         }
         val keys = words.mapNotNull { WORDS[it] ?: WORDS[it.removeSuffix("s")] }.toMutableSet()
-        if (GOT_PAID.containsMatchIn(description)) keys += "salary"
+        val gotPaid = GOT_PAID.containsMatchIn(description)
+        if (gotPaid) keys += "salary"
+        if ("salary" in keys && !gotPaid && words.any { it in PAYING_WORDS }) return null
         val key = keys.singleOrNull() ?: return null
         val direction = if (key == "salary") Direction.IN else Direction.OUT
         return categories.find { it.builtInKey == key }

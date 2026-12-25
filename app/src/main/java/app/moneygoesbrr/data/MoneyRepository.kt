@@ -85,13 +85,17 @@ class MoneyRepository(
         Snapshot(dao.categoriesNow().map { it.toModel() }, dao.allEntries().map { it.toModel() })
     }
 
+    /**
+     * Replaces every record. Entries get new ids, so an Undo that still points at an old id
+     * can't touch a restored entry.
+     */
     suspend fun replaceAll(snapshot: Snapshot) = db.withTransaction {
         dao.deleteAllEntries()
         dao.deleteAllCategories()
         dao.insertCategories(snapshot.categories.map {
             CategoryRow(it.id, it.name, it.direction, it.isOther, it.builtInKey)
         })
-        dao.insertEntries(snapshot.entries.map { it.toRow() })
+        dao.insertEntries(snapshot.entries.map { it.copy(id = 0).toRow() })
         Unit
     }
 

@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +46,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.model.CategoryTotal
@@ -97,10 +102,17 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
     val focus = LocalFocusManager.current
     val hasNews = recorded.entries.isNotEmpty() || model.asks.isNotEmpty() || model.unused.isNotEmpty()
 
+    LifecycleResumeEffect(Unit) {
+        model.refreshToday()
+        onPauseOrDispose { }
+    }
     // After Add, put the keyboard away and show what was saved.
     LaunchedEffect(recorded.entries.map { it.first.id }, model.asks) {
-        if (hasNews && model.asks.isEmpty()) focus.clearFocus()
-        if (hasNews) scroll.animateScrollTo(0)
+        // A new question takes the focus itself.
+        if (hasNews && model.asks.none { it.latest }) {
+            focus.clearFocus()
+            scroll.animateScrollTo(0)
+        }
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
@@ -230,7 +242,12 @@ private fun News(model: MonthViewModel, recorded: Recorded, open: (Route) -> Uni
             }
         }
     }
-    model.asks.forEach { ask -> key(ask) { AskCard(ask, model.busy) { model.answer(ask, it) } } }
+    val first = model.asks.find { it.latest }
+    model.asks.forEach { open ->
+        key(open.id) {
+            AskCard(open.ask.text, model.busy, open == first, { model.skip(open) }) { model.answer(open, it) }
+        }
+    }
     if (model.unused.isNotEmpty()) {
         Text(
             "Not recorded: " + model.unused.joinToString { groupThousands(it) },
@@ -240,10 +257,21 @@ private fun News(model: MonthViewModel, recorded: Recorded, open: (Route) -> Uni
 }
 
 @Composable
-private fun AskCard(ask: String, busy: Boolean, onAnswer: (String) -> Unit) {
+private fun AskCard(
+    ask: String, busy: Boolean, takeFocus: Boolean, onSkip: () -> Unit, onAnswer: (String) -> Unit,
+) {
     var typed by rememberSaveable { mutableStateOf("") }
-    Card(padding = PaddingValues(start = 16.dp, top = 10.dp, end = 10.dp, bottom = 10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val field = remember { FocusRequester() }
+    val card = remember { BringIntoViewRequester() }
+    LaunchedEffect(takeFocus) {
+        if (!takeFocus) return@LaunchedEffect
+        field.requestFocus()
+        delay(400) // Until the card has grown into place.
+        card.bringIntoView()
+    }
+    Card(Modifier.bringIntoViewRequester(card), padding = PaddingValues(start = 4.dp, top = 10.dp, end = 10.dp, bottom = 10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundButton(Icons.Close, "Skip $ask", onSkip, tint = palette.muted)
             Text("How much was “$ask”?", Modifier.weight(1f), fontWeight = FontWeight.Medium)
             Box(
                 Modifier.width(96.dp).height(48.dp).background(palette.raised, CircleShape)
@@ -251,7 +279,7 @@ private fun AskCard(ask: String, busy: Boolean, onAnswer: (String) -> Unit) {
                 Alignment.CenterStart,
             ) {
                 PlainField(
-                    typed, { typed = it }, "Amount for $ask", Modifier.fillMaxWidth(), "10k",
+                    typed, { typed = it }, "Amount for $ask", Modifier.fillMaxWidth().focusRequester(field), "10k",
                     keyboard = KeyboardOptions(imeAction = ImeAction.Done), onDone = { onAnswer(typed) },
                 )
             }
@@ -319,6 +347,7 @@ private fun AiNote(problem: AiProblem, onSettings: () -> Unit) {
     val (reason, action) = when (problem) {
         AiProblem.NO_KEY -> "No Gemini key yet." to "Add key"
         AiProblem.BAD_KEY -> "Gemini key not accepted." to "Check key"
+        AiProblem.NO_MODEL -> "Gemini model not found." to "Check model"
         AiProblem.LIMIT -> "Free limit reached. Try again later." to null
         AiProblem.UNREACHABLE -> "Check your internet." to null
     }

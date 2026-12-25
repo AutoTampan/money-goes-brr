@@ -13,7 +13,8 @@ class AmountsTest {
             "laptop 1,5jt" to 1_500_000L, "laptop 1.5 juta" to 1_500_000L,
             "2 coffees 30k" to 30_000L, "Rp15.000, please" to 15_000L,
             "coffee 15K." to 15_000L, "Rp. 20.000 lunch" to 20_000L,
-            "bakso Rp 15k" to 15_000L,
+            "bakso Rp 15k" to 15_000L, "tax 2025 50k" to 50_000L, "candy 2000" to 2_000L,
+            "tax Rp2025" to 2_025L, "coffee 0,5jt" to 500_000L,
         )
         cases.forEach { (text, want) ->
             assertEquals(text, listOf(want), findAmounts(text).map { it.value })
@@ -24,10 +25,11 @@ class AmountsTest {
         listOf(
             "coffee", "coffee 15", "laptop 5m", "x 1.500k", "x 0k", "x 9999999jt",
             "x 99999999999999999999999", "x -15000", "iphone15000x", "25.12.2026", "x 15kg",
+            "lunch Rp 25", "laptop Rp 5 million", "lunch Rp 250 ribuan", "tax 2025", "pulsa 081234567890",
         ).forEach { assertEquals(it, emptyList<AmountMatch>(), findAmounts(it)) }
 
     @Test fun findsSeveral() = assertEquals(
-        listOf(2_025L, 50_000L), findAmounts("tax 2025 50k").map { it.value },
+        listOf(5_000L, 50_000L), findAmounts("tax 5000 50k").map { it.value },
     )
 
     @Test fun rangeCoversPrefixAndUnit() {

@@ -14,6 +14,7 @@ import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.Snapshot
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
@@ -50,11 +51,13 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun chooseTheme(choice: ThemeChoice) = graph.theme.set(choice)
 
-    fun saveKey(value: String) {
+    fun saveKey(value: String?) {
         viewModelScope.launch {
             try {
                 graph.keys.setKey(value)
             } catch (_: GeneralSecurityException) {
+                message = "This phone couldn’t store the key"
+            } catch (_: ProviderException) {
                 message = "This phone couldn’t store the key"
             }
             loadKey()

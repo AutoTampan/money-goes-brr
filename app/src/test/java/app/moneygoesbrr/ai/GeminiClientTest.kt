@@ -68,6 +68,7 @@ class GeminiClientTest {
         assertEquals(AiProblem.BAD_KEY, problem(MockResponse(code = 400,
             body = """{"error":{"message":"API key not valid. Please pass a valid API key."}}""")))
         assertEquals(AiProblem.UNREACHABLE, problem(MockResponse(code = 400, body = "{}")))
+        assertEquals(AiProblem.NO_MODEL, problem(MockResponse(code = 404)))
         assertEquals(AiProblem.LIMIT, problem(MockResponse(code = 429)))
         assertEquals(AiProblem.UNREACHABLE, problem(MockResponse(code = 500)))
         assertEquals(AiProblem.UNREACHABLE, problem(answer("not json")))

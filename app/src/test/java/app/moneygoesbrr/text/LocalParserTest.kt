@@ -29,6 +29,9 @@ class LocalParserTest {
         assertEquals(out(5_000, "parkir", 2), parse("parkir hari ini Rp 5.000"))
         assertEquals(out(30_000, "2 coffees", 1), parse("2 coffees 30k"))
         assertEquals(Ready(Draft(6_000_000, Direction.IN, "got paid", 8, today)), parse("got paid 6jt"))
+        assertEquals(out(350_000, "bayar listrik", 3), parse("bayar listrik 350rb"))
+        assertEquals(out(5_000, "paid parking", 2), parse("paid parking 5k"))
+        assertEquals(out(50_000, "tax 2025", 3), parse("tax 2025 50k"))
     }
 
     @Test fun asksWhenThereIsNoClearAmount() {
@@ -39,7 +42,10 @@ class LocalParserTest {
 
     @Test fun leavesHarderPartsToTheAi() {
         listOf(
-            "tax 2025 50k", "zorp 10k", "coffee last monday 15k", "15k", "kopi 25/12 15rb",
+            "tax 5000 50k", "zorp 10k", "lunch on the 24th 50k", "lunch on 24 50k",
+            "coffee the day before yesterday 20k", "makan semalam 20k", "makan tadi malam 20k",
+            "gaji suster 2jt", "paid salary 2jt", "bayar gaji 2jt", "returned shoes 200k",
+            "lunch money from mom 50k", "coffee last monday 15k", "15k", "kopi 25/12 15rb",
             "coffee 3 days ago 10k", "kopi senin 10rb", "coffee 3 december 10k",
             "coffee gojek 20k", "refund coffee 15k", "coffee yesterday today 15k",
         ).forEach { assertEquals(it, NeedsAi(it), parse(it)) }
