@@ -1,4 +1,20 @@
 <resources>
     <color name="start_background">#F3F3F4</color>
     <color name="icon_background">#FFC23D</color>
+
+    <!-- The home screen widget can't use the palette in Theme.kt, so these repeat it. -->
+    <color name="widget_card_light">#FFFFFF</color>
+    <color name="widget_raised_light">#E8E9EB</color>
+    <color name="widget_ink_light">#1D2023</color>
+    <color name="widget_muted_light">#5F656B</color>
+    <color name="widget_card_dark">#2B2F33</color>
+    <color name="widget_raised_dark">#373C41</color>
+    <color name="widget_ink_dark">#F5F6F7</color>
+    <color name="widget_muted_dark">#A6ACB2</color>
+
+    <!-- These follow the phone. -->
+    <color name="widget_card">@color/widget_card_light</color>
+    <color name="widget_raised">@color/widget_raised_light</color>
+    <color name="widget_ink">@color/widget_ink_light</color>
+    <color name="widget_muted">@color/widget_muted_light</color>
 </resources>

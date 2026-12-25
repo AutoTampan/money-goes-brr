@@ -1,3 +1,7 @@
 <resources>
     <color name="start_background">#1D2023</color>
+    <color name="widget_card">@color/widget_card_dark</color>
+    <color name="widget_raised">@color/widget_raised_dark</color>
+    <color name="widget_ink">@color/widget_ink_dark</color>
+    <color name="widget_muted">@color/widget_muted_dark</color>
 </resources>

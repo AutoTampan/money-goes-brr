@@ -25,5 +25,19 @@
             </intent-filter>
         </activity>
         <receiver android:name=".update.InstallReceiver" android:exported="false" />
+        <receiver
+            android:name=".widget.SpendingWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- The month may be another one after these. -->
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/spending_widget" />
+        </receiver>
     </application>
 </manifest>

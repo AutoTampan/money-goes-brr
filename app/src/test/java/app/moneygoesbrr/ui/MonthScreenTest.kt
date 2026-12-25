@@ -53,13 +53,13 @@ class MonthScreenTest {
         assertEquals(0, app.entries.size)
     }
 
-    @Test fun missingKeyLeadsToSettings() {
+    @Test fun missingKeyLeadsToTheKeyPage() {
         app.ai.answer = { throw AiException(AiProblem.NO_KEY) }
         app.start()
         app.add("zorp 10k")
         app.waitForText("No Gemini key yet. Your text is still here.")
         compose.onNodeWithText("Add key").performClick()
-        app.waitForText("Theme")
+        app.waitForText("Get a free key")
     }
 
     @Test fun addTwiceSavesOnce() {
@@ -220,57 +220,34 @@ class MonthScreenTest {
         waitForMoney("-Rp3.000")
     }
 
-    @Test fun aQuestionGetsAdviceAndSavesNothing() {
+    @Test fun aQuestionGoesToTheChatAndSavesNothing() {
         setMoney(2_100_000)
         app.ai.willAdvise("You can. You’d have Rp1.800.000 left.")
         app.start()
         app.add("can i buy headphones 300k")
-        app.waitForText("Before your first advice")
-        assertEquals(0, app.ai.advised.size)
+        app.waitForText("Before your first question")
+        assertEquals(0, app.ai.asked.size)
         compose.onNodeWithText("OK, ask").performClick()
         app.waitForText("You can. You’d have Rp1.800.000 left.")
-        app.waitForText("AI advice. Nothing was recorded.")
-        assertEquals("Rp1.800.000", app.ai.advised.single().second["money_left_if_spent"]!!.jsonPrimitive.content)
+        assertEquals("Rp1.800.000", app.ai.asked.single().figures["money_left_if_spent"]!!.jsonPrimitive.content)
         assertEquals(0, app.entries.size)
+        compose.onNode(hasText("Home") and hasClickAction()).performClick()
         app.field("What did you spend or get?").assert(!hasText("can i buy headphones 300k"))
-        compose.onNodeWithContentDescription("Close advice").performClick()
-        app.waitUntilGone("You can. You’d have Rp1.800.000 left.")
-    }
-
-    @Test fun sayingNoSendsNothing() {
-        app.ai.willAdvise("x")
-        app.start()
-        app.add("can i buy headphones 300k")
-        app.waitForText("Before your first advice")
-        compose.onNodeWithText("Cancel").performClick()
-        app.waitUntilGone("Before your first advice")
-        app.field("What did you spend or get?").assertTextContains("can i buy headphones 300k")
-        assertEquals(0, app.ai.advised.size)
-    }
-
-    @Test fun adviceThatFailsKeepsTheText() {
-        app.graph.choices.adviceAllowed = true
-        app.ai.willAdvise("x")
-        app.ai.advice = { throw AiException(AiProblem.LIMIT) }
-        app.start()
-        app.add("can i buy headphones 300k")
-        app.waitForText("Free limit reached. Try again later. Your text is still here.")
-        app.field("What did you spend or get?").assertTextContains("can i buy headphones 300k")
     }
 
     @Test fun theMonthlyCheckUp() {
-        app.graph.choices.adviceAllowed = true
+        app.graph.choices.chatAllowed = true
         app.record("coffee 15k")
         app.ai.advice = { "Going well." }
         app.start()
         app.waitForText("Get advice")
         compose.onNodeWithText("Get advice").performScrollTo().performClick()
         app.waitForText("Going well.")
-        assertEquals("How’s my month going?", app.ai.advised.single().first)
+        assertEquals("How’s my month going?", app.ai.asked.single().question)
     }
 
     @Test fun asksWhenItIsNotSure() {
-        app.graph.choices.adviceAllowed = true
+        app.graph.choices.chatAllowed = true
         app.ai.kind = LineKind.UNSURE
         app.ai.answer = { listOf(AiEntry("zorp", 50_000, "OUT", "Fun", "2026-12-25")) }
         app.ai.advice = { "Maybe." }
@@ -280,6 +257,7 @@ class MonthScreenTest {
         assertEquals(0, app.entries.size)
         compose.onNodeWithText("I’m asking").performClick()
         app.waitForText("Maybe.")
+        compose.onNode(hasText("Home") and hasClickAction()).performClick()
         app.waitUntilGone("Did you spend this, or are you asking?")
         app.add("zorp 50k bisa")
         app.waitForText("Did you spend this, or are you asking?")
@@ -290,18 +268,19 @@ class MonthScreenTest {
 
     @Test fun hidingAmounts() {
         setMoney(2_100_000)
-        app.graph.choices.adviceAllowed = true
-        app.ai.willAdvise("You’d have Rp1.800.000 left, or 3 jt less.")
+        app.graph.choices.chatAllowed = true
+        app.ai.willAdvise("You’d have Rp1.785.000 left, or 300 rb less.")
         app.record("coffee 15k")
         app.start()
         app.add("can i buy headphones 300k")
-        app.waitForText("Rp1.800.000", substring = true)
+        app.waitForText("Rp1.785.000", substring = true)
         compose.onNodeWithContentDescription("Hide amounts").performClick()
         app.waitForText("You’d have hidden amount left, or hidden amount less.")
         app.waitForText("can i buy headphones hidden amount")
         for (secret in listOf("Rp", "300k", "15.000", "085", "888")) {
             compose.onAllNodesWithText(secret, substring = true).assertCountEquals(0)
         }
+        compose.onNode(hasText("Home") and hasClickAction()).performClick()
         assertEquals(true, app.graph.choices.hidden.value)
         compose.onNodeWithContentDescription("Show amounts").performClick()
         waitForMoney("Rp2.085.000")

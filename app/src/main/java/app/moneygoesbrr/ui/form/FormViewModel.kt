@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 /** What the form holds. It survives Android closing the app in the background. */
 data class Fields(
     val direction: Direction, val amount: String, val description: String, val categoryId: Long, val date: LocalDate,
+    val repeats: Boolean = false,
 )
 
 class FormViewModel(
@@ -64,7 +65,7 @@ class FormViewModel(
         val fixed = if (new.direction == old.direction) new else new.copy(categoryId = other(new.direction))
         fields = fixed
         saved[KEY] = arrayListOf(
-            fixed.direction.name, fixed.amount, fixed.description, "${fixed.categoryId}", "${fixed.date}",
+            fixed.direction.name, fixed.amount, fixed.description, "${fixed.categoryId}", "${fixed.date}", "${fixed.repeats}",
         )
     }
 
@@ -77,7 +78,10 @@ class FormViewModel(
     private suspend fun save(fields: Fields, amount: Long, done: () -> Unit) {
         val description = fields.description.trim().ifEmpty { categories.first { it.id == fields.categoryId }.name }
         when (val entry = original) {
-            null -> graph.repo.add(listOf(Draft(amount, fields.direction, description, fields.categoryId, fields.date)))
+            null -> {
+                val draft = Draft(amount, fields.direction, description, fields.categoryId, fields.date)
+                if (fields.repeats) graph.repo.addRepeating(draft, today) else graph.repo.add(listOf(draft))
+            }
             else -> graph.repo.update(entry.copy(
                 amount = amount, direction = fields.direction, description = description,
                 categoryId = fields.categoryId, date = fields.date,
@@ -103,10 +107,11 @@ class FormViewModel(
     private fun other(direction: Direction) = categories.first { it.isOther && it.direction == direction }.id
 
     private fun restored(): Fields? {
-        val (direction, amount, description, category, date) = saved.get<ArrayList<String>>(KEY) ?: return null
+        val kept = saved.get<ArrayList<String>>(KEY) ?: return null
+        val (direction, amount, description, category, date) = kept
         val id = category.toLong().takeIf { id -> categories.any { it.id == id } }
         val way = Direction.valueOf(direction)
-        return Fields(way, amount, description, id ?: other(way), LocalDate.parse(date))
+        return Fields(way, amount, description, id ?: other(way), LocalDate.parse(date), kept.getOrNull(5).toBoolean())
     }
 
     /** Runs once. The page closes afterwards, and a second tap while it does must do nothing. */

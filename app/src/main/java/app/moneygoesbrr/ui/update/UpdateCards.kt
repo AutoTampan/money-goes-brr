@@ -2,6 +2,7 @@ package app.moneygoesbrr.ui.update
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,7 +51,6 @@ fun VersionCard(version: String, updater: Updater) = Card(
     Modifier.animateContentSize(), PaddingValues(start = 18.dp, top = 14.dp, end = 10.dp, bottom = 14.dp),
 ) {
     val state by updater.state.collectAsStateWithLifecycle()
-    Heading("App version")
     val ready = state as? UpdateState.Ready
     val text = "You have $version." + when (state) {
         UpdateState.NotChecked -> ""
@@ -59,12 +59,17 @@ fun VersionCard(version: String, updater: Updater) = Card(
         UpdateState.CheckFailed -> " Couldn’t check for a newer one."
         is UpdateState.Ready -> " Version ${ready?.update?.versionName} is out."
     }
-    Text(
-        text, Modifier.padding(top = 2.dp, bottom = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        color = palette.muted, fontSize = 15.sp,
-    )
-    if (ready == null) PillButton("Check for updates", updater::check, enabled = state != UpdateState.Checking)
-    else UpdateSteps(ready, updater)
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Heading("App version")
+            Text(
+                text, Modifier.padding(top = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                color = palette.muted, fontSize = 15.sp,
+            )
+        }
+        if (ready == null) PillButton("Check", updater::check, enabled = state != UpdateState.Checking)
+    }
+    if (ready != null) UpdateSteps(ready, updater)
 }
 
 @Composable

@@ -1,11 +1,19 @@
 package app.moneygoesbrr.ai
 
+import app.moneygoesbrr.model.Chat
+import app.moneygoesbrr.model.ChatMessage
+import app.moneygoesbrr.model.ChatNotes
 import app.moneygoesbrr.testCategories
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -62,21 +70,64 @@ class GeminiClientTest {
         assertEquals(AiLine(LineKind.UNSURE, emptyList()), read())
     }
 
-    private val facts = buildJsonObject { put("money_now", "Rp2.100.000"); put("money_left_if_spent", "Rp1.800.000") }
-    private fun advise() = runBlocking { client.advise("can i buy headphones 300k", facts) }
+    private val day = LocalDate.of(2026, 12, 25)
+    private val memory = Chat(
+        listOf(ChatMessage(7, true, "hi", day.minusDays(1)), ChatMessage(8, false, "Hello!", day.minusDays(1))),
+        ChatNotes("Wants a laptop.", 6),
+    )
+    private val used = mutableListOf<Pair<String, JsonObject>>()
+    private fun converse() = runBlocking {
+        client.converse(ChatRequest("how much was coffee", day, buildJsonObject { put("money_now", "Rp2.100.000") }, memory)) { name, args ->
+            used += name to args
+            buildJsonObject { put("spent", "Rp40.000") }
+        }
+    }
+    private fun sent() = Json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+    private fun JsonObject.contents() = getValue("contents").jsonArray.map { it.jsonObject }
 
-    @Test fun givesAdvice() {
-        server.enqueue(answer("**You can.** You’d have Rp1.800.000 left."))
-        assertEquals("You can. You’d have Rp1.800.000 left.", advise())
-        val body = server.takeRequest().body!!.utf8()
-        assertTrue(body.contains("headphones 300k") && body.contains("Rp2.100.000"))
+    private val call = """{"functionCall":{"id":"c1","name":"look_up","args":{"words":["coffee","kopi"]}},"thoughtSignature":"sig"}"""
+    private fun calls(vararg parts: String) =
+        MockResponse(body = """{"candidates":[{"content":{"role":"model","parts":[${parts.joinToString()}]}}]}""")
+
+    @Test fun sendsTheChatAndWhatItRemembers() {
+        server.enqueue(answer("Hi again."))
+        assertEquals("Hi again.", converse())
+        val contents = sent().contents()
+        assertEquals(listOf("user", "model", "user"), contents.map { it["role"]!!.jsonPrimitive.content })
+        val last = contents.last().toString()
+        assertTrue(listOf("how much was coffee", "Rp2.100.000", "Wants a laptop.").all(last::contains))
     }
 
-    @Test fun adviceWithNothingUsableIsAProblem() {
-        for (text in listOf("", "Save Rp7.654.321 a day.")) {
-            server.enqueue(answer(text))
-            assertEquals(AiProblem.NO_ANSWER, try { advise(); null } catch (e: AiException) { e.problem })
-        }
+    @Test fun looksThingsUp() {
+        server.enqueue(calls(call, """{"functionCall":{"name":"calculate"}}"""))
+        server.enqueue(answer("You spent Rp40.000."))
+        assertEquals("You spent Rp40.000.", converse())
+        assertEquals(listOf("look_up", "calculate"), used.map { it.first })
+        assertEquals("""["coffee","kopi"]""", used.first().second["words"].toString())
+        server.takeRequest()
+        val (asked, results) = sent().contents().takeLast(2)
+        // Gemini refuses its own call without the signature.
+        assertEquals(Json.parseToJsonElement(call), asked["parts"]!!.jsonArray.first())
+        assertEquals("user", results["role"]!!.jsonPrimitive.content)
+        val given = results["parts"]!!.jsonArray.map { it.jsonObject["functionResponse"]!!.jsonObject }
+        assertEquals(listOf("look_up", "calculate"), given.map { it["name"]!!.jsonPrimitive.content })
+        assertEquals("c1", given.first()["id"]!!.jsonPrimitive.content)
+        assertEquals("Rp40.000", given.first()["response"]!!.jsonObject["spent"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun stopsLookingThingsUpInTheEnd() {
+        repeat(5) { server.enqueue(calls(call)) }
+        assertEquals(AiProblem.NO_ANSWER, try { converse(); null } catch (e: AiException) { e.problem })
+        assertEquals(5, server.requestCount)
+        repeat(4) { assertFalse("toolConfig" in sent()) }
+        assertTrue(sent()["toolConfig"].toString().contains("NONE"))
+    }
+
+    @Test fun makesNotes() {
+        server.enqueue(answer("Wants a laptop by April."))
+        assertEquals("Wants a laptop by April.", runBlocking { client.summarize(memory) })
+        val body = sent().contents().single().toString()
+        assertTrue(body.contains("Wants a laptop.") && body.contains("Hello!"))
     }
 
     @Test fun noKeySendsNothing() {

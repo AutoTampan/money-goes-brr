@@ -15,10 +15,12 @@ import androidx.test.core.app.ApplicationProvider
 import app.moneygoesbrr.ai.AiEntry
 import app.moneygoesbrr.ai.AiLine
 import app.moneygoesbrr.ai.AiReader
+import app.moneygoesbrr.ai.ChatRequest
 import app.moneygoesbrr.ai.LineKind
 import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.Cipher
 import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.model.Chat
 import app.moneygoesbrr.ui.AppRoot
 import app.moneygoesbrr.update.FakeUpdates
 import java.time.LocalDate
@@ -38,13 +40,22 @@ class FakeAi : AiReader {
     var answer: suspend () -> List<AiEntry> = { error("The AI should not be asked") }
     var kind = LineKind.ENTRIES
     var advice: suspend () -> String = { error("No advice was expected") }
-    val advised = mutableListOf<Pair<String, JsonObject>>()
+    val asked = mutableListOf<ChatRequest>()
+    /** Tools it uses before each answer, with what came back. */
+    var tools = emptyList<Pair<String, JsonObject>>()
+    val results = mutableListOf<JsonObject>()
+    val summarized = mutableListOf<Chat>()
 
     override suspend fun read(line: String, categories: List<Category>, goals: List<String>, today: LocalDate) =
         AiLine(kind, answer())
-    override suspend fun advise(question: String, facts: JsonObject): String {
-        advised += question to facts
+    override suspend fun converse(request: ChatRequest, tool: suspend (String, JsonObject) -> JsonObject): String {
+        asked += request
+        tools.forEach { (name, args) -> results += tool(name, args) }
         return advice()
+    }
+    override suspend fun summarize(chat: Chat): String {
+        summarized += chat
+        return "Wants a laptop."
     }
 
     /** The next line is a question, and gets [text] as its advice. */

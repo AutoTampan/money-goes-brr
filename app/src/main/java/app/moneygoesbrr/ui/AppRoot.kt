@@ -49,6 +49,7 @@ import androidx.navigation.toRoute
 import app.moneygoesbrr.AppGraph
 import app.moneygoesbrr.data.Closed
 import app.moneygoesbrr.data.ThemeChoice
+import app.moneygoesbrr.ui.advice.AdviceViewModel
 import app.moneygoesbrr.ui.entries.EntriesScreen
 import app.moneygoesbrr.ui.entries.EntriesViewModel
 import app.moneygoesbrr.ui.form.FormScreen
@@ -61,6 +62,13 @@ import app.moneygoesbrr.ui.intro.Intro
 import app.moneygoesbrr.ui.month.MonthScreen
 import app.moneygoesbrr.ui.month.MonthViewModel
 import app.moneygoesbrr.ui.parts.LocalAmountsHidden
+import app.moneygoesbrr.ui.repeats.RepeatFormScreen
+import app.moneygoesbrr.ui.repeats.RepeatFormViewModel
+import app.moneygoesbrr.ui.repeats.RepeatsScreen
+import app.moneygoesbrr.ui.repeats.RepeatsViewModel
+import app.moneygoesbrr.ui.settings.CategoriesScreen
+import app.moneygoesbrr.ui.settings.GeminiKeyScreen
+import app.moneygoesbrr.ui.settings.RecordsScreen
 import app.moneygoesbrr.ui.settings.SettingsScreen
 import app.moneygoesbrr.ui.settings.SettingsViewModel
 import app.moneygoesbrr.ui.theme.AppTheme
@@ -77,6 +85,11 @@ sealed interface Route {
     @Serializable data class Goal(val id: Long) : Route
     @Serializable data class GoalForm(val id: Long = 0) : Route
     @Serializable data object Settings : Route
+    @Serializable data object Categories : Route
+    @Serializable data object GeminiKey : Route
+    @Serializable data object Records : Route
+    @Serializable data object Repeats : Route
+    @Serializable data class RepeatForm(val id: Long = 0) : Route
 }
 
 /** A short message at the bottom, with an optional action such as Undo. */
@@ -111,7 +124,7 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
         Box(Modifier.fillMaxSize().pageBackground()) {
             val snackbar = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
-            Pages(graph) { message ->
+            fun show(message: Message) {
                 scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
                     val duration = if (message.action == null) SnackbarDuration.Short else SnackbarDuration.Long
@@ -119,6 +132,10 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
                     if (result == SnackbarResult.ActionPerformed) message.onAction()
                 }
             }
+            LifecycleEventEffect(Lifecycle.Event.ON_START) {
+                scope.launch { recordedMessage(graph)?.let(::show) }
+            }
+            Pages(graph, ::show)
             AnimatedVisibility(
                 intro, enter = EnterTransition.None, exit = fadeOut(tween(350)) + scaleOut(tween(350), 1.08f),
             ) { Intro { intro = false } }
@@ -135,6 +152,14 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
         }
         }
     }
+}
+
+/** Records the repeating money that is due, and says so. */
+private suspend fun recordedMessage(graph: AppGraph): Message? {
+    val entries = graph.recordDueAndTell()
+    if (entries.isEmpty()) return null
+    val what = entries.singleOrNull()?.let { "“${it.description}”" } ?: "${entries.size} repeating entries"
+    return Message("Recorded $what by itself", "Undo") { graph.repo.delete(entries.map { it.id }) }
 }
 
 @Composable
@@ -157,7 +182,10 @@ private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
         popExitTransition = { slideOutHorizontally(move()) { it / 5 } + vanish() },
     ) {
         composable<Route.Month> {
-            MonthScreen(viewModel { MonthViewModel(graph, createSavedStateHandle()) }, nav::open)
+            MonthScreen(
+                viewModel { MonthViewModel(graph, createSavedStateHandle()) },
+                viewModel { AdviceViewModel(graph, createSavedStateHandle()) }, nav::open,
+            )
         }
         composable<Route.Entries> { entry ->
             val route = entry.toRoute<Route.Entries>()
@@ -186,7 +214,15 @@ private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
             }
         }
         composable<Route.Settings> {
-            SettingsScreen(viewModel { SettingsViewModel(graph) }, nav::back, show)
+            SettingsScreen(viewModel { SettingsViewModel(graph) }, nav::open, nav::back, show)
+        }
+        composable<Route.Categories> { CategoriesScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
+        composable<Route.GeminiKey> { GeminiKeyScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
+        composable<Route.Records> { RecordsScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
+        composable<Route.Repeats> { RepeatsScreen(viewModel { RepeatsViewModel(graph) }, nav::open, nav::back) }
+        composable<Route.RepeatForm> { entry ->
+            val id = entry.toRoute<Route.RepeatForm>().id
+            RepeatFormScreen(viewModel { RepeatFormViewModel(graph, createSavedStateHandle(), id) }, nav::back, show)
         }
     }
 }

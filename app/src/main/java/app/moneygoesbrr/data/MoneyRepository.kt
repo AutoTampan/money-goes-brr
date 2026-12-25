@@ -12,8 +12,12 @@ import app.moneygoesbrr.model.GoalProgress
 import app.moneygoesbrr.model.MAX_AMOUNT
 import app.moneygoesbrr.model.MonthSummary
 import app.moneygoesbrr.model.MoveDraft
+import app.moneygoesbrr.model.Repeat
+import app.moneygoesbrr.model.RepeatDraft
 import app.moneygoesbrr.model.Snapshot
 import app.moneygoesbrr.model.Total
+import app.moneygoesbrr.model.following
+import app.moneygoesbrr.model.nextTime
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -38,6 +42,8 @@ class MoneyRepository(
 ) {
     private val dao = db.money()
     private val goalDao = db.goals()
+    private val repeatDao = db.repeats()
+    private val chatDao = db.chat()
 
     fun categories(): Flow<List<Category>> = dao.categories().map { rows -> rows.map { it.toModel() } }
 
@@ -189,6 +195,51 @@ class MoneyRepository(
         db.withTransaction { dao.insertEntries(listOf(entry.toRow().withExistingCategory())) }
     }
 
+    /** What is recorded every month, the soonest first. */
+    fun repeats(): Flow<List<Repeat>> = repeatDao.repeats().map { rows -> rows.map { it.toModel() } }
+
+    suspend fun repeat(id: Long): Repeat? = repeatDao.repeat(id)?.toModel()
+
+    /** Adds a repeat, or changes one when [id] is not 0. Nothing is recorded before its next day. */
+    suspend fun saveRepeat(id: Long, draft: RepeatDraft, today: LocalDate) = db.withTransaction {
+        // Read again, because a change that was open for days must not bring back an old day.
+        val old = repeatDao.repeat(id)
+        val row = RepeatRow(
+            old?.id ?: 0, draft.amount, draft.direction, draft.description, draft.categoryId, draft.day,
+            nextTime(draft.day, today, old?.toModel()),
+        ).withExistingCategory()
+        if (old == null) repeatDao.insertRepeats(listOf(row)) else repeatDao.updateRepeat(row)
+    }
+
+    /** Saves an entry that also comes back every month, on the same day. */
+    suspend fun addRepeating(draft: Draft, today: LocalDate) = db.withTransaction {
+        add(listOf(draft))
+        val day = draft.date.dayOfMonth
+        saveRepeat(0, RepeatDraft(draft.amount, draft.direction, draft.description, draft.categoryId, day), today)
+    }
+
+    /** Stops a repeat. What it recorded stays. */
+    suspend fun deleteRepeat(id: Long) = repeatDao.deleteRepeat(id)
+
+    suspend fun restoreRepeat(repeat: Repeat) =
+        db.withTransaction { repeatDao.insertRepeats(listOf(repeat.toRow().withExistingCategory())) }
+
+    /** Records every repeat whose day has come, once for each month that was missed. */
+    suspend fun recordDue(today: LocalDate): List<Entry> = db.withTransaction {
+        val now = clock()
+        val entries = repeatDao.due(today).flatMap { row ->
+            var repeat = row.toModel()
+            buildList {
+                while (repeat.next <= today) {
+                    add(EntryRow(0, repeat.amount, repeat.direction, repeat.description, repeat.categoryId, repeat.next, now))
+                    repeat = repeat.copy(next = repeat.following())
+                }
+                repeatDao.updateRepeat(repeat.toRow())
+            }
+        }
+        dao.insertEntries(entries).zip(entries) { id, entry -> entry.copy(id = id).toModel() }
+    }
+
     suspend fun addCategory(name: String, direction: Direction) = db.withTransaction {
         val clean = checkName(name, direction, exceptId = null)
         dao.insertCategories(listOf(CategoryRow(0, clean, direction, false, null)))
@@ -199,23 +250,25 @@ class MoneyRepository(
         dao.updateCategory(category.copy(name = checkName(name, category.direction, exceptId = id)))
     }
 
-    /** Deletes the category and moves its entries to Other. */
+    /** Deletes the category and moves its entries and repeats to Other. */
     suspend fun deleteCategory(id: Long) = db.withTransaction {
         val category = category(id)
         require(!category.isOther) { "Other can't be deleted" }
         dao.moveEntries(from = id, to = other(category.direction).id)
+        repeatDao.moveRepeats(from = id, to = other(category.direction).id)
         dao.deleteCategory(id)
     }
 
     suspend fun snapshot(): Snapshot = db.withTransaction {
         Snapshot(dao.categoriesNow().map { it.toModel() }, dao.allEntries().map { it.toModel() },
             dao.moneyNow()?.let { Total(it.amount, it.day, it.setAt) },
-            goalDao.allGoals().map { it.toModel() }, goalDao.allMoves().map { it.toModel() })
+            goalDao.allGoals().map { it.toModel() }, goalDao.allMoves().map { it.toModel() },
+            repeatDao.allRepeats().map { it.toModel() }, chatDao.everything())
     }
 
     /**
      * Replaces every record. Entries and moves get new ids, so an Undo that still points at an old id
-     * can't touch a restored one.
+     * can't touch a restored one. The advice chat stays if the backup has none.
      */
     suspend fun replaceAll(snapshot: Snapshot) = db.withTransaction {
         goalDao.deleteAllMoves()
@@ -223,22 +276,28 @@ class MoneyRepository(
         goalDao.insertGoals(snapshot.goals.map { GoalRow(it.id, it.name, it.target, it.month, it.closed) })
         goalDao.insertMoves(snapshot.moves.map { MoveRow(0, it.goalId, it.amount, it.day, it.at, it.bought) })
         dao.deleteAllEntries()
+        repeatDao.deleteAllRepeats()
         dao.deleteAllCategories()
         dao.insertCategories(snapshot.categories.map {
             CategoryRow(it.id, it.name, it.direction, it.isOther, it.builtInKey)
         })
         dao.insertEntries(snapshot.entries.map { it.copy(id = 0).toRow() })
+        repeatDao.insertRepeats(snapshot.repeats.map { it.copy(id = 0).toRow() })
         // Without one in the backup, the money is counted from the entries.
         dao.deleteMoney()
         snapshot.total?.let { dao.setMoney(MoneyRow(ONLY, it.amount, it.day, it.setAt)) }
+        snapshot.chat?.let { chatDao.replace(it) }
         Unit
     }
 
-    /** Deletes every entry, saving goal and the typed total. Categories stay. */
+    /** Deletes every entry, saving goal, repeat, the typed total and the advice chat. Categories stay. */
     suspend fun deleteAll() = db.withTransaction {
+        chatDao.deleteMessages()
+        chatDao.deleteNotes()
         goalDao.deleteAllMoves()
         goalDao.deleteAllGoals()
         dao.deleteAllEntries()
+        repeatDao.deleteAllRepeats()
         dao.deleteMoney()
     }
 
@@ -264,11 +323,18 @@ class MoneyRepository(
         return if (exists) this else copy(categoryId = other(direction).id)
     }
 
+    private suspend fun RepeatRow.withExistingCategory(): RepeatRow {
+        val exists = dao.categoriesNow().any { it.id == categoryId && it.direction == direction }
+        return if (exists) this else copy(categoryId = other(direction).id)
+    }
+
     private companion object { const val ONLY = 1L }
 }
 
 private fun CategoryRow.toModel() = Category(id, name, direction, isOther, builtInKey)
 private fun EntryRow.toModel() = Entry(id, amount, direction, description, categoryId, date, createdAt, fromGoal)
 private fun Entry.toRow() = EntryRow(id, amount, direction, description, categoryId, date, createdAt, fromGoal)
+private fun RepeatRow.toModel() = Repeat(id, amount, direction, description, categoryId, day, next)
+private fun Repeat.toRow() = RepeatRow(id, amount, direction, description, categoryId, day, next)
 private fun GoalRow.toModel() = Goal(id, name, target, month, closed)
 private fun MoveRow.toModel() = GoalMove(id, goalId, amount, day, at, bought)

@@ -153,13 +153,17 @@ interface MoneyDao {
 }
 
 @Database(
-    entities = [CategoryRow::class, EntryRow::class, MoneyRow::class, GoalRow::class, MoveRow::class], version = 3,
-    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)],
+    entities = [CategoryRow::class, EntryRow::class, MoneyRow::class, GoalRow::class, MoveRow::class, RepeatRow::class,
+        ChatRow::class, ChatNotesRow::class],
+    version = 5,
+    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun money(): MoneyDao
     abstract fun goals(): GoalDao
+    abstract fun repeats(): RepeatDao
+    abstract fun chat(): ChatDao
 
     companion object {
         fun open(context: Context, name: String = "money.db"): AppDatabase =

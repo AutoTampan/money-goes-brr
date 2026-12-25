@@ -18,6 +18,7 @@ import java.security.ProviderException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,6 +29,9 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     val version = graph.version
     val theme = graph.theme.choice
     val categories = graph.repo.categories().stateIn(viewModelScope, WhileSubscribed(5_000), emptyList())
+
+    /** How many things repeat every month. Null until loaded. */
+    val repeats = graph.repo.repeats().map { it.size }.stateIn(viewModelScope, WhileSubscribed(5_000), null)
 
     /** Null until loaded. */
     var hasKey by mutableStateOf<Boolean?>(null)
@@ -44,7 +48,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
 
     init { viewModelScope.launch { loadKey() } }
 
-    private suspend fun loadKey() {
+    suspend fun loadKey() {
         hasKey = graph.keys.key() != null
         modelName = graph.keys.model()
     }
@@ -139,6 +143,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         val snapshot = toRestore ?: return
         cancelRestore()
         graph.repo.replaceAll(snapshot)
+        graph.recordDue()
         message = "Restored ${entries(snapshot.entries.size)}"
     }
 
@@ -152,7 +157,9 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             val now = graph.repo.snapshot()
             val goals = now.goals.count { !it.closed }
-            if (now.entries.isEmpty() && now.goals.isEmpty() && now.total == null) {
+            if (now.entries.isEmpty() && now.goals.isEmpty() && now.total == null && now.repeats.isEmpty() &&
+                now.chat?.messages.isNullOrEmpty()
+            ) {
                 message = "There is nothing to delete"
                 return@launch
             }
@@ -160,7 +167,8 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
                 entries(now.entries.size),
                 if (goals == 0) null else if (goals == 1) "1 saving goal" else "$goals saving goals",
             ).joinToString(" and ")
-            resetQuestion = "This deletes $what, and “your money” starts over. You can’t undo it. " +
+            resetQuestion = "This deletes $what, and “your money” and the advice chat start over. " +
+                (if (now.repeats.isEmpty()) "" else "Your repeating money stops too. ") + "You can’t undo it. " +
                 "To keep a copy, cancel and save a backup first."
         }
     }

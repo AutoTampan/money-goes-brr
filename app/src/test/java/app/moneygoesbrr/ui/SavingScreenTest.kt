@@ -182,17 +182,14 @@ class SavingScreenTest {
         app.waitForText("You already have laptop")
     }
 
-    @Test fun adviceAboutAGoalAsksAgainFirst() {
-        app.graph.choices.adviceAllowed = true // Agreed before there were goals.
+    @Test fun adviceKnowsTheGoals() {
+        app.graph.choices.chatAllowed = true
         goal("Laptop", YearMonth.of(2027, 4))
         app.ai.willAdvise("Save Rp1.250.000 a month.")
         app.start()
         app.add("am i on track for my laptop")
-        app.waitForText("Before your first advice")
-        assertEquals(0, app.ai.advised.size)
-        tap("OK, ask")
         app.waitForText("Save Rp1.250.000 a month.")
-        val facts = app.ai.advised.single().second["saving_goals"]!!.jsonArray.single().jsonObject
+        val facts = app.ai.asked.single().figures["saving_goals"]!!.jsonArray.single().jsonObject
         assertEquals("Rp1.250.000", facts["needed_per_month"]!!.jsonPrimitive.content)
     }
 

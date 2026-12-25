@@ -77,25 +77,6 @@ fun AlertCard(current: Alert?, onClose: (AlertKind) -> Unit) {
 }
 
 @Composable
-fun AdviceCard(model: MonthViewModel) {
-    val advice = lastOf(model.advice) ?: return
-    Card(Modifier.padding(outside), PaddingValues(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            MoneyText(advice.question, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Medium)
-            RoundButton(Icons.Close, "Close advice", model::closeAdvice, tint = palette.muted)
-        }
-        MoneyText(
-            advice.answer,
-            Modifier.padding(end = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        Text(
-            "AI advice. Nothing was recorded.", Modifier.padding(top = 10.dp),
-            color = palette.muted, fontSize = 14.sp,
-        )
-    }
-}
-
-@Composable
 fun UnsureCard(model: MonthViewModel) {
     val line = lastOf(model.unsure) ?: return
     Card(Modifier.padding(outside), PaddingValues(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 14.dp)) {

@@ -7,11 +7,13 @@ import app.moneygoesbrr.ai.AiException
 import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.ai.AiLine
 import app.moneygoesbrr.ai.AiReader
+import app.moneygoesbrr.ai.ChatRequest
 import app.moneygoesbrr.ai.LineKind
 import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.MoneyRepository
 import app.moneygoesbrr.model.Ask
 import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.model.Chat
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.SavingAsk
 import app.moneygoesbrr.record.RecordResult.AiFailed
@@ -38,7 +40,8 @@ class EntryRecorderTest {
             asked += line
             return AiLine(kind, answer())
         }
-        override suspend fun advise(question: String, facts: JsonObject) = error("The recorder never asks for advice")
+        override suspend fun converse(request: ChatRequest, tool: suspend (String, JsonObject) -> JsonObject) = error("The recorder never asks for advice")
+        override suspend fun summarize(chat: Chat) = error("The recorder never asks for notes")
     }
     private val recorder = EntryRecorder(repo, ai) { today }
 

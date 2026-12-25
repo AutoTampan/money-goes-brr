@@ -1,8 +1,8 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
-  "file": "money-goes-brr-1.6.apk",
-  "size": 10704851,
-  "sha256": "5803ba2be984062698f173bb34c2a0e516f03060f3e5b7e33b05c654ff9382e7",
-  "notes": "New reset button in Settings that deletes all your records at once."
+  "versionCode": 10,
+  "versionName": "1.7",
+  "file": "money-goes-brr-1.7.apk",
+  "size": 10850859,
+  "sha256": "9284e62c87c7344548697d05026b82387480c87bc839cefbadfa18f40706e56a",
+  "notes": "New: an Advice page that knows your account, money that repeats every month, a home screen widget and tidier settings."
 }
