@@ -33,6 +33,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -159,6 +160,20 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         private set
     var busy by mutableStateOf(false)
         private set
+
+    init { viewModelScope.launch { graph.resets.drop(1).collect { forgetAll() } } }
+
+    /** After a reset, nothing about the old records stays on screen. */
+    private fun forgetAll() {
+        type("")
+        keepAsks(emptyList())
+        saved[IDS] = longArrayOf()
+        saved[MOVES] = longArrayOf()
+        unused = emptyList()
+        problem = null
+        advice = null
+        needsConsent = null
+    }
 
     fun type(value: String) {
         text = value

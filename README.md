@@ -39,6 +39,9 @@ On the free plan, Google uses what it gets to improve its products. The key is s
 Settings, then **Save backup**. Choose Google Drive to keep the file off the phone. **Restore** replaces
 everything on the phone with the file. Files without a typed total, such as those from 1.0, count it from the entries. The Gemini key is not in the backup.
 
+Settings, then **Delete all records** empties the app: entries, the total and the saving goals. It asks first and
+can't be undone. Categories, the theme and the Gemini key stay.
+
 ## Building
 
     ./gradlew testDebugUnitTest lintDebug assembleDebug

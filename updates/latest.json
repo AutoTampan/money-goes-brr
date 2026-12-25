@@ -1,8 +1,8 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
-  "file": "money-goes-brr-1.5.apk",
+  "versionCode": 7,
+  "versionName": "1.6",
+  "file": "money-goes-brr-1.6.apk",
   "size": 10704851,
-  "sha256": "61346b10ffce5ff3c46de74fdb65d9a54d372fa1d8ff7f2d744dca65dbd59c1b",
-  "notes": "Your money now adds up by itself from what you enter, and masuk gets the green salary icon."
+  "sha256": "5803ba2be984062698f173bb34c2a0e516f03060f3e5b7e33b05c654ff9382e7",
+  "notes": "New reset button in Settings that deletes all your records at once."
 }

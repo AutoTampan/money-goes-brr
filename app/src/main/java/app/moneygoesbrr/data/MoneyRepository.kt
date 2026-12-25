@@ -234,6 +234,14 @@ class MoneyRepository(
         Unit
     }
 
+    /** Deletes every entry, saving goal and the typed total. Categories stay. */
+    suspend fun deleteAll() = db.withTransaction {
+        goalDao.deleteAllMoves()
+        goalDao.deleteAllGoals()
+        dao.deleteAllEntries()
+        dao.deleteMoney()
+    }
+
     private suspend fun category(id: Long): CategoryRow =
         requireNotNull(dao.categoriesNow().find { it.id == id }) { "This category no longer exists" }
 

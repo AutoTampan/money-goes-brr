@@ -69,6 +69,7 @@ private sealed interface Open {
     data object Key : Open
     data object Model : Open
     data class Restore(val question: String) : Open
+    data class Reset(val question: String) : Open
 }
 
 @Composable
@@ -83,7 +84,7 @@ fun SettingsScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) -
         }
     }
 
-    val dialog = model.restoreQuestion?.let(Open::Restore) ?: open
+    val dialog = model.restoreQuestion?.let(Open::Restore) ?: model.resetQuestion?.let(Open::Reset) ?: open
     // Screen readers shouldn't reach the page behind a dialog.
     val behind = if (dialog == null) Modifier else Modifier.clearAndSetSemantics { }
     Column(behind.fillMaxSize().safeDrawingPadding()) {
@@ -102,6 +103,7 @@ fun SettingsScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) -
             CategoriesCard(categories, { open = Open.NewCategory }) { open = Open.Edit(it) }
             KeyCard(model, { open = Open.Key }) { open = Open.Model }
             BackupCard(model)
+            ResetCard(model)
             VersionCard(model.version, model.updater)
         }
     }
@@ -131,6 +133,8 @@ private fun SettingsDialog(dialog: Open, model: SettingsViewModel, close: () -> 
     )
     is Open.Restore ->
         QuestionDialog("Restore backup", dialog.question, "Replace", model::restore, model::cancelRestore)
+    is Open.Reset ->
+        QuestionDialog("Delete all records?", dialog.question, "Delete all", model::reset, model::cancelReset)
 }
 
 @Composable
@@ -217,6 +221,16 @@ private fun BackupCard(model: SettingsViewModel) {
             PillButton("Restore", { opener.launch(arrayOf("*/*")) }, Modifier.weight(1f))
         }
     }
+}
+
+@Composable
+private fun ResetCard(model: SettingsViewModel) = Card(padding = PaddingValues(14.dp)) {
+    Heading("Reset")
+    Text(
+        "Deletes every entry, your total and your saving goals. Categories, theme and Gemini key stay.",
+        Modifier.padding(top = 2.dp, bottom = 10.dp), color = palette.muted, fontSize = 15.sp,
+    )
+    PillButton("Delete all records", model::askReset, Modifier.fillMaxWidth())
 }
 
 private const val MAX_BACKUP_BYTES = 50_000_000

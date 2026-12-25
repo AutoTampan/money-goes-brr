@@ -23,6 +23,8 @@ import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
@@ -43,6 +45,18 @@ class AppGraph(
     val choices = ChoiceStorage(prefs)
     val ai = ai(keys)
     val recorder = EntryRecorder(repo, this.ai, today)
+
+    private val resetCount = MutableStateFlow(0)
+
+    /** Goes up with each reset, so an open page can drop what it still shows of the old records. */
+    val resets = resetCount.asStateFlow()
+
+    /** Deletes every record. Categories, the theme and the Gemini key stay. */
+    suspend fun reset() {
+        repo.deleteAll()
+        choices.forgetClosedAlerts()
+        resetCount.value++
+    }
 }
 
 class MoneyApp : Application() {
