@@ -1,0 +1,146 @@
+package app.moneygoesbrr.ui.settings
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.moneygoesbrr.AppGraph
+import app.moneygoesbrr.ai.DEFAULT_MODEL
+import app.moneygoesbrr.backup.BackupCodec
+import app.moneygoesbrr.backup.BadBackupException
+import app.moneygoesbrr.data.ThemeChoice
+import app.moneygoesbrr.model.Direction
+import app.moneygoesbrr.model.Snapshot
+import java.io.IOException
+import java.security.GeneralSecurityException
+import java.security.ProviderException
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
+    val today: LocalDate get() = graph.today()
+    val updater = graph.updater
+    val version = graph.version
+    val theme = graph.theme.choice
+    val categories = graph.repo.categories().stateIn(viewModelScope, WhileSubscribed(5_000), emptyList())
+
+    /** Null until loaded. */
+    var hasKey by mutableStateOf<Boolean?>(null)
+        private set
+    var modelName by mutableStateOf(DEFAULT_MODEL)
+        private set
+
+    /** Shown once at the bottom of the screen, then cleared. */
+    var message by mutableStateOf<String?>(null)
+        private set
+    var restoreQuestion by mutableStateOf<String?>(null)
+        private set
+    private var toRestore: Snapshot? = null
+
+    init { viewModelScope.launch { loadKey() } }
+
+    private suspend fun loadKey() {
+        hasKey = graph.keys.key() != null
+        modelName = graph.keys.model()
+    }
+
+    fun messageShown() { message = null }
+
+    fun chooseTheme(choice: ThemeChoice) = graph.theme.set(choice)
+
+    fun saveKey(value: String?) {
+        viewModelScope.launch {
+            try {
+                graph.keys.setKey(value)
+            } catch (_: GeneralSecurityException) {
+                message = "This phone couldn’t store the key"
+            } catch (_: ProviderException) {
+                message = "This phone couldn’t store the key"
+            }
+            loadKey()
+        }
+    }
+
+    fun saveModel(value: String) {
+        viewModelScope.launch {
+            graph.keys.setModel(value)
+            loadKey()
+        }
+    }
+
+    /** These give the reason when a name can't be used, or null when it worked. */
+    suspend fun addCategory(name: String, direction: Direction) = reason { graph.repo.addCategory(name, direction) }
+    suspend fun renameCategory(id: Long, name: String) = reason { graph.repo.renameCategory(id, name) }
+
+    private suspend fun reason(block: suspend () -> Unit): String? =
+        try { block(); null } catch (e: IllegalArgumentException) { e.message }
+
+    fun deleteCategory(id: Long) {
+        viewModelScope.launch { reason { graph.repo.deleteCategory(id) }?.let { message = it } }
+    }
+
+    suspend fun backupText(): String = withContext(Dispatchers.Default) { BackupCodec.encode(graph.repo.snapshot()) }
+
+    fun saveBackup(write: (String) -> Unit) {
+        viewModelScope.launch {
+            message = try {
+                val text = backupText()
+                withContext(Dispatchers.IO) { write(text) }
+                "Backup saved"
+            } catch (_: IOException) {
+                "Couldn’t save the backup"
+            } catch (_: SecurityException) {
+                "Couldn’t save the backup"
+            }
+        }
+    }
+
+    fun openBackup(read: () -> String) {
+        viewModelScope.launch {
+            val text = try {
+                withContext(Dispatchers.IO) { read() }
+            } catch (_: IOException) {
+                message = "Couldn’t open that file"
+                return@launch
+            } catch (_: SecurityException) {
+                message = "Couldn’t open that file"
+                return@launch
+            }
+            checkBackup(text)
+        }
+    }
+
+    /** Checks the file first. Nothing changes until [confirmRestore]. */
+    suspend fun checkBackup(text: String) {
+        val snapshot = try {
+            withContext(Dispatchers.Default) { BackupCodec.decode(text) }
+        } catch (_: BadBackupException) {
+            message = "This isn’t a money goes brr backup"
+            return
+        }
+        val now = graph.repo.snapshot().entries.size
+        toRestore = snapshot
+        restoreQuestion = "Replace ${entries(now)} on this phone with ${snapshot.entries.size} from the backup?"
+    }
+
+    fun cancelRestore() {
+        toRestore = null
+        restoreQuestion = null
+    }
+
+    suspend fun confirmRestore() {
+        val snapshot = toRestore ?: return
+        cancelRestore()
+        graph.repo.replaceAll(snapshot)
+        message = "Restored ${entries(snapshot.entries.size)}"
+    }
+
+    fun restore() { viewModelScope.launch { confirmRestore() } }
+
+    private fun entries(count: Int) = if (count == 1) "1 entry" else "$count entries"
+}

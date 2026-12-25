@@ -1,0 +1,177 @@
+package app.moneygoesbrr.ui
+
+import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import app.moneygoesbrr.AppGraph
+import app.moneygoesbrr.data.ThemeChoice
+import app.moneygoesbrr.ui.entries.EntriesScreen
+import app.moneygoesbrr.ui.entries.EntriesViewModel
+import app.moneygoesbrr.ui.form.FormScreen
+import app.moneygoesbrr.ui.form.FormViewModel
+import app.moneygoesbrr.ui.intro.Intro
+import app.moneygoesbrr.ui.month.MonthScreen
+import app.moneygoesbrr.ui.month.MonthViewModel
+import app.moneygoesbrr.ui.parts.LocalAmountsHidden
+import app.moneygoesbrr.ui.settings.SettingsScreen
+import app.moneygoesbrr.ui.settings.SettingsViewModel
+import app.moneygoesbrr.ui.theme.AppTheme
+import app.moneygoesbrr.ui.theme.palette
+import java.time.YearMonth
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+
+/** The pages. An id of 0 means none. */
+sealed interface Route {
+    @Serializable data object Month : Route
+    @Serializable data class Entries(val month: String, val categoryId: Long = 0) : Route
+    @Serializable data class Form(val entryId: Long = 0) : Route
+    @Serializable data object Settings : Route
+}
+
+/** A short message at the bottom, with an optional action such as Undo. */
+class Message(val text: String, val action: String? = null, val onAction: suspend () -> Unit = {})
+
+/** The intro plays again after this long in the background, but not after a quick switch. */
+private const val AWAY_MS = 30_000L
+
+@Composable
+fun isDark(choice: ThemeChoice): Boolean = when (choice) {
+    ThemeChoice.AUTO -> isSystemInDarkTheme()
+    ThemeChoice.LIGHT -> false
+    ThemeChoice.DARK -> true
+}
+
+@Composable
+fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
+    val choice by graph.theme.choice.collectAsStateWithLifecycle()
+    val hidden by graph.choices.hidden.collectAsStateWithLifecycle()
+    var intro by rememberSaveable { mutableStateOf(playIntro) }
+    var leftAt by rememberSaveable { mutableLongStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leftAt = SystemClock.elapsedRealtime() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        val away = SystemClock.elapsedRealtime() - leftAt
+        // A negative time means the phone restarted in between.
+        if (playIntro && leftAt != 0L && away !in 0..AWAY_MS) intro = true
+        leftAt = 0
+        graph.updater.onOpen()
+    }
+    AppTheme(isDark(choice)) {
+        CompositionLocalProvider(LocalAmountsHidden provides hidden) {
+        Box(Modifier.fillMaxSize().pageBackground()) {
+            val snackbar = remember { SnackbarHostState() }
+            val scope = rememberCoroutineScope()
+            Pages(graph) { message ->
+                scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    val duration = if (message.action == null) SnackbarDuration.Short else SnackbarDuration.Long
+                    val result = snackbar.showSnackbar(message.text, message.action, duration = duration)
+                    if (result == SnackbarResult.ActionPerformed) message.onAction()
+                }
+            }
+            AnimatedVisibility(
+                intro, enter = EnterTransition.None, exit = fadeOut(tween(350)) + scaleOut(tween(350), 1.08f),
+            ) { Intro { intro = false } }
+            // Above the intro, so "Backup saved" is seen after a long visit to the file picker.
+            SnackbarHost(
+                snackbar,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 84.dp),
+            ) {
+                Snackbar(
+                    it, shape = RoundedCornerShape(20.dp), containerColor = palette.raised,
+                    contentColor = palette.ink, actionColor = palette.accentText,
+                )
+            }
+        }
+        }
+    }
+}
+
+@Composable
+fun Modifier.pageBackground(): Modifier =
+    background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.background)))
+
+private const val PAGE_MS = 320
+private fun <T> move() = tween<T>(PAGE_MS, easing = FastOutSlowInEasing)
+private fun appear() = fadeIn(tween(220, delayMillis = 80))
+private fun vanish() = fadeOut(tween(120))
+
+@Composable
+private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
+    val nav = rememberNavController()
+    NavHost(
+        nav, Route.Month, Modifier.fillMaxSize(),
+        enterTransition = { slideInHorizontally(move()) { it / 5 } + appear() },
+        exitTransition = { slideOutHorizontally(move()) { -it / 5 } + vanish() },
+        popEnterTransition = { slideInHorizontally(move()) { -it / 5 } + appear() },
+        popExitTransition = { slideOutHorizontally(move()) { it / 5 } + vanish() },
+    ) {
+        composable<Route.Month> {
+            MonthScreen(viewModel { MonthViewModel(graph, createSavedStateHandle()) }, nav::open)
+        }
+        composable<Route.Entries> { entry ->
+            val route = entry.toRoute<Route.Entries>()
+            EntriesScreen(
+                viewModel { EntriesViewModel(graph, YearMonth.parse(route.month), route.categoryId) },
+                nav::open, nav::back,
+            )
+        }
+        composable<Route.Form> { entry ->
+            val id = entry.toRoute<Route.Form>().entryId
+            FormScreen(viewModel { FormViewModel(graph, createSavedStateHandle(), id) }, nav::back, show)
+        }
+        composable<Route.Settings> {
+            SettingsScreen(viewModel { SettingsViewModel(graph) }, nav::back, show)
+        }
+    }
+}
+
+/** Ignores taps on a page that is already leaving, so a double tap opens one page. */
+private fun NavHostController.settled() =
+    currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
+
+private fun NavHostController.open(route: Route) { if (settled()) navigate(route) }
+private fun NavHostController.back() { if (settled() && previousBackStackEntry != null) popBackStack() }
