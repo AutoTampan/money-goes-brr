@@ -18,7 +18,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val graph = (application as MoneyApp).graph
+        val app = application as MoneyApp
+        val graph = app.graph
+        app.widgetUpdates.start()
         setContent {
             val choice by graph.theme.choice.collectAsStateWithLifecycle()
             val dark = isDark(choice)

@@ -1,5 +1,8 @@
 package app.moneygoesbrr.ui
 
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import app.moneygoesbrr.backup.BackupCodec
 import app.moneygoesbrr.data.ThemeChoice
 import app.moneygoesbrr.ui.settings.SettingsViewModel
@@ -18,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(AndroidJUnit4::class)
 class SettingsScreenTest {
@@ -42,6 +46,13 @@ class SettingsScreenTest {
         tap("Light")
         compose.onNodeWithText("Light").assertIsSelected()
         assertEquals(ThemeChoice.LIGHT, app.graph.theme.choice.value)
+    }
+
+    @Test fun offersTheWidgetWhereThePhoneCanAddIt() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(AppWidgetManager.getInstance(context)).setRequestPinAppWidgetSupported(true)
+        openSettings()
+        compose.onNodeWithText("Add widget").performScrollTo().assertHasClickAction()
     }
 
     @Test fun renamesACategory() {

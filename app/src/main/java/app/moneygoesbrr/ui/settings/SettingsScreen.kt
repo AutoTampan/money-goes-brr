@@ -57,6 +57,7 @@ import app.moneygoesbrr.ui.parts.Segments
 import app.moneygoesbrr.ui.parts.TextAction
 import app.moneygoesbrr.ui.theme.palette
 import app.moneygoesbrr.ui.update.VersionCard
+import app.moneygoesbrr.widget.SpendingWidget
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.io.InputStream
@@ -100,6 +101,7 @@ fun SettingsScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) -
                     theme, model::chooseTheme,
                 )
             }
+            WidgetCard()
             CategoriesCard(categories, { open = Open.NewCategory }) { open = Open.Edit(it) }
             KeyCard(model, { open = Open.Key }) { open = Open.Model }
             BackupCard(model)
@@ -135,6 +137,21 @@ private fun SettingsDialog(dialog: Open, model: SettingsViewModel, close: () -> 
         QuestionDialog("Restore backup", dialog.question, "Replace", model::restore, model::cancelRestore)
     is Open.Reset ->
         QuestionDialog("Delete all records?", dialog.question, "Delete all", model::reset, model::cancelReset)
+}
+
+/** Only on phones whose home screen can take a widget from here. On others, it is in the widget list. */
+@Composable
+private fun WidgetCard() {
+    val context = LocalContext.current
+    if (!remember { SpendingWidget.canAdd(context) }) return
+    Card(padding = PaddingValues(14.dp)) {
+        Heading("Home screen widget")
+        Text(
+            "Shows the ring and how much of your money is spent. It never shows amounts.",
+            Modifier.padding(top = 2.dp, bottom = 10.dp), color = palette.muted, fontSize = 15.sp,
+        )
+        PillButton("Add widget", { SpendingWidget.add(context) }, Modifier.fillMaxWidth())
+    }
 }
 
 @Composable

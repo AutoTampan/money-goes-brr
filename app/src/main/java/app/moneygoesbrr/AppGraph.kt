@@ -19,12 +19,17 @@ import app.moneygoesbrr.record.EntryRecorder
 import app.moneygoesbrr.update.AndroidInstaller
 import app.moneygoesbrr.update.UpdateClient
 import app.moneygoesbrr.update.Updater
+import app.moneygoesbrr.widget.SpendingWidget
+import app.moneygoesbrr.widget.widgetState
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
@@ -77,6 +82,14 @@ class MoneyApp : Application() {
             updater = updater(),
             version = packageInfo.versionName.orEmpty(),
         )
+    }
+
+    /** Draws the home screen widget again after every change, for as long as the app runs. */
+    val widgetUpdates: Job by lazy {
+        MainScope().launch(Dispatchers.Default) {
+            // Only says that something changed. The widget works out the month itself, which may be a new one.
+            graph.widgetState().collect { SpendingWidget.refresh(this@MoneyApp, graph) }
+        }
     }
 
     private val packageInfo get() = packageManager.getPackageInfo(packageName, 0)
