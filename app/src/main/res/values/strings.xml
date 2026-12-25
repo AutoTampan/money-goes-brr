@@ -2,4 +2,6 @@
     <string name="app_name">money goes brr</string>
     <!-- The name under the icon. -->
     <string name="launcher_name">MGB</string>
+    <string name="widget_name">Spending ring</string>
+    <string name="widget_description">How much of your money is spent this month, and on what. It never shows amounts.</string>
 </resources>

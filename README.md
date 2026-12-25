@@ -11,6 +11,10 @@ time it is opened on or after their day, and says so with an Undo. The form for 
 The Saving page holds goals. `add 100k to laptop` or `nabung 100rb` moves money from "your money" into a goal,
 and `take 50k from laptop` moves it back. The app only keeps count and never moves real money.
 
+The home screen widget shows the ring, how much of the money is spent this month and the largest categories. It
+never shows amounts. To place it, open Settings and tap **Add widget**, or pick it from the phone's widget list. Make
+it narrower to keep only the ring.
+
 ## Install or update
 
 To install it the first time:

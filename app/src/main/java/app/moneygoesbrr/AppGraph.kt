@@ -15,16 +15,24 @@ import app.moneygoesbrr.data.KeyStorage
 import app.moneygoesbrr.data.KeystoreCipher
 import app.moneygoesbrr.data.MoneyRepository
 import app.moneygoesbrr.data.ThemeStorage
+import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.record.EntryRecorder
 import app.moneygoesbrr.update.AndroidInstaller
 import app.moneygoesbrr.update.UpdateClient
 import app.moneygoesbrr.update.Updater
+import app.moneygoesbrr.widget.SpendingWidget
+import app.moneygoesbrr.widget.widgetState
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
@@ -47,7 +55,22 @@ class AppGraph(
     val recorder = EntryRecorder(repo, this.ai, today)
 
     /** Records the repeating money whose day has come. Safe to call at any time and as often as needed. */
-    suspend fun recordDue() = repo.recordDue(today())
+    suspend fun recordDue() = recording.withLock { recordNow() }
+
+    /** Also gives what the widget recorded while the app was closed, once. */
+    suspend fun recordDueAndTell(): List<Entry> = recording.withLock {
+        recordNow()
+        val untold = choices.untold
+        if (untold.isNotEmpty()) choices.untold = emptySet()
+        untold.sorted().mapNotNull { repo.entry(it) }
+    }
+
+    private suspend fun recordNow() {
+        val entries = repo.recordDue(today())
+        if (entries.isNotEmpty()) choices.untold += entries.map { it.id }
+    }
+
+    private val recording = Mutex()
 
     private val resetCount = MutableStateFlow(0)
 
@@ -80,6 +103,14 @@ class MoneyApp : Application() {
             updater = updater(),
             version = packageInfo.versionName.orEmpty(),
         )
+    }
+
+    /** Draws the home screen widget again after every change, for as long as the app runs. */
+    val widgetUpdates: Job by lazy {
+        MainScope().launch(Dispatchers.Default) {
+            // Only says that something changed. The widget works out the month itself, which may be a new one.
+            graph.widgetState().collect { SpendingWidget.refresh(this@MoneyApp, graph) }
+        }
     }
 
     private val packageInfo get() = packageManager.getPackageInfo(packageName, 0)

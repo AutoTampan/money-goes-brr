@@ -149,7 +149,7 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
 
 /** Records the repeating money that is due, and says so. */
 private suspend fun recordedMessage(graph: AppGraph): Message? {
-    val entries = graph.recordDue()
+    val entries = graph.recordDueAndTell()
     if (entries.isEmpty()) return null
     val what = entries.singleOrNull()?.let { "“${it.description}”" } ?: "${entries.size} repeating entries"
     return Message("Recorded $what by itself", "Undo") { graph.repo.delete(entries.map { it.id }) }

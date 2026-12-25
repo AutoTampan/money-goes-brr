@@ -46,6 +46,11 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         closed.value = value
     }
 
+    /** The ids of entries that were recorded by themselves, and that the person wasn't told about yet. */
+    var untold: Set<Long>
+        get() = prefs.getStringSet(UNTOLD, null).orEmpty().map { it.toLong() }.toSet()
+        set(value) = prefs.edit { putStringSet(UNTOLD, value.map { "$it" }.toSet()) }
+
     /** Lets every closed alert show again. */
     fun forgetClosedAlerts() {
         prefs.edit { remove(CLOSED) }
@@ -56,6 +61,7 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         const val HIDDEN = "hide_amounts"
         const val ADVICE = "advice_allowed"
         const val GOAL_ADVICE = "goal_advice_allowed"
+        const val UNTOLD = "untold_entries"
         const val CLOSED = "closed_alerts"
     }
 }

@@ -1,0 +1,11 @@
+<!-- The empty ring. Its shape matches drawRing in WidgetViews.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M50,5.5a44.5,44.5 0,1 1,0 89a44.5,44.5 0,1 1,0 -89z"
+        android:strokeWidth="9"
+        android:strokeColor="@color/widget_raised" />
+</vector>

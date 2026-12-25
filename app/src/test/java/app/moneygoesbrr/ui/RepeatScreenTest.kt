@@ -80,6 +80,20 @@ class RepeatScreenTest {
         assertEquals("netflix" to 25, repeats.single().let { it.description to it.day })
     }
 
+    @Test fun tellsWhatTheWidgetRecorded() {
+        runBlocking {
+            val salary = app.graph.repo.categories().first().first { it.name == "Salary" }.id
+            app.graph.repo.saveRepeat(0, RepeatDraft(5_000_000, Direction.IN, "gaji", salary, 25), TODAY.minusDays(1))
+            app.graph.recordDue()
+            app.graph.recordDue()
+        }
+        assertEquals(1, app.entries.size)
+        app.start()
+        app.waitForText("Recorded “gaji” by itself")
+        assertEquals(1, app.entries.size)
+        assertEquals(emptyList<Any>(), runBlocking { app.graph.recordDueAndTell() })
+    }
+
     @Test fun openingTheAppRecordsWhatIsDue() {
         runBlocking {
             val salary = app.graph.repo.categories().first().first { it.name == "Salary" }.id
