@@ -22,15 +22,13 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         hiddenNow.value = value
     }
 
-    /** Whether the person agreed to send totals to Google for advice. */
-    var adviceAllowed: Boolean
-        get() = prefs.getBoolean(ADVICE, false)
-        set(value) = prefs.edit { putBoolean(ADVICE, value) }
-
-    /** Whether they agreed to send their saving goals too. People who agreed before 1.4 are asked again. */
-    var goalAdviceAllowed: Boolean
-        get() = prefs.getBoolean(GOAL_ADVICE, false)
-        set(value) = prefs.edit { putBoolean(GOAL_ADVICE, value) }
+    /**
+     * Whether the person agreed that the advice chat sends their records to Google. People who agreed to
+     * send only totals, before the chat, are asked again.
+     */
+    var chatAllowed: Boolean
+        get() = prefs.getBoolean(CHAT, false)
+        set(value) = prefs.edit { putBoolean(CHAT, value) }
 
     // Entries such as "2026-12 OVER_HALF". Only one month is kept.
     private val closed = MutableStateFlow(prefs.getStringSet(CLOSED, null).orEmpty().toSet())
@@ -54,8 +52,7 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
 
     private companion object {
         const val HIDDEN = "hide_amounts"
-        const val ADVICE = "advice_allowed"
-        const val GOAL_ADVICE = "goal_advice_allowed"
+        const val CHAT = "chat_allowed"
         const val CLOSED = "closed_alerts"
     }
 }

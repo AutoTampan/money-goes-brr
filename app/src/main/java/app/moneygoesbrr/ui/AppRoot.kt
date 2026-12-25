@@ -49,6 +49,7 @@ import androidx.navigation.toRoute
 import app.moneygoesbrr.AppGraph
 import app.moneygoesbrr.data.Closed
 import app.moneygoesbrr.data.ThemeChoice
+import app.moneygoesbrr.ui.advice.AdviceViewModel
 import app.moneygoesbrr.ui.entries.EntriesScreen
 import app.moneygoesbrr.ui.entries.EntriesViewModel
 import app.moneygoesbrr.ui.form.FormScreen
@@ -157,7 +158,10 @@ private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
         popExitTransition = { slideOutHorizontally(move()) { it / 5 } + vanish() },
     ) {
         composable<Route.Month> {
-            MonthScreen(viewModel { MonthViewModel(graph, createSavedStateHandle()) }, nav::open)
+            MonthScreen(
+                viewModel { MonthViewModel(graph, createSavedStateHandle()) },
+                viewModel { AdviceViewModel(graph, createSavedStateHandle()) }, nav::open,
+            )
         }
         composable<Route.Entries> { entry ->
             val route = entry.toRoute<Route.Entries>()

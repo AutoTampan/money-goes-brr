@@ -1,6 +1,9 @@
 package app.moneygoesbrr.backup
 
 import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.model.Chat
+import app.moneygoesbrr.model.ChatMessage
+import app.moneygoesbrr.model.ChatNotes
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.model.Goal
@@ -16,10 +19,10 @@ import kotlinx.serialization.json.Json
 
 class BadBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** The backup file: JSON with every category, entry and goal and the total, and never the Gemini key. */
+/** The backup file: JSON with every category, entry and goal, the total and the advice chat, and never the Gemini key. */
 object BackupCodec {
     private const val APP = "money goes brr"
-    private const val VERSION = 3
+    private const val VERSION = 4
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
     // `app` and `version` have no defaults, so they are always written and always required.
@@ -28,7 +31,13 @@ object BackupCodec {
         val total: SavedTotal? = null, // New in version 2.
         val goals: List<SavedGoal> = emptyList(), // New in version 3, with moves and fromGoal.
         val moves: List<SavedMove> = emptyList(),
+        val chat: SavedChat? = null, // New in version 4.
     )
+    /** [notes] cover the messages up to and including [notesUpTo]. */
+    @Serializable private data class SavedChat(
+        val messages: List<SavedMessage>, val notes: String? = null, val notesUpTo: Long = 0,
+    )
+    @Serializable private data class SavedMessage(val id: Long, val mine: Boolean, val text: String, val day: String)
     @Serializable private data class SavedTotal(val amount: Long, val day: String, val setAt: Long)
     @Serializable private data class SavedCategory(
         val id: Long, val name: String, val direction: Direction, val isOther: Boolean, val builtInKey: String?,
@@ -53,6 +62,12 @@ object BackupCodec {
         snapshot.total?.let { SavedTotal(it.amount, "${it.day}", it.setAt) },
         snapshot.goals.map { SavedGoal(it.id, it.name, it.target, it.month?.toString(), it.closed) },
         snapshot.moves.map { SavedMove(it.id, it.goalId, it.amount, "${it.day}", it.at, it.bought) },
+        snapshot.chat?.let { chat ->
+            SavedChat(
+                chat.messages.map { SavedMessage(it.id, it.mine, it.text, "${it.day}") },
+                chat.notes?.text, chat.notes?.upTo ?: 0,
+            )
+        },
     ))
 
     /** Throws [BadBackupException] unless every record can be restored. */
@@ -69,6 +84,12 @@ object BackupCodec {
             file.total?.let { Total(it.amount, LocalDate.parse(it.day), it.setAt) },
             file.goals.map { Goal(it.id, it.name, it.target, it.month?.let(YearMonth::parse), it.closed) },
             file.moves.map { GoalMove(it.id, it.goalId, it.amount, LocalDate.parse(it.day), it.at, it.bought) },
+            file.chat?.let { chat ->
+                Chat(
+                    chat.messages.map { ChatMessage(it.id, it.mine, it.text, LocalDate.parse(it.day)) },
+                    chat.notes?.let { ChatNotes(it, chat.notesUpTo) },
+                )
+            },
         ).also(::check)
     } catch (e: IllegalArgumentException) { // Includes broken JSON.
         throw BadBackupException(e.message.orEmpty(), e)
@@ -95,6 +116,8 @@ object BackupCodec {
             require(it.fromGoal in 0..(if (it.direction == Direction.OUT) it.amount else 0)) { "Savings out of range" }
         }
         checkGoals(snapshot.goals, snapshot.moves)
+        val messages = snapshot.chat?.messages.orEmpty()
+        require(messages.distinctBy { it.id }.size == messages.size && messages.all { it.id > 0 }) { "Repeated message" }
     }
 
     private fun checkGoals(goals: List<Goal>, moves: List<GoalMove>) {

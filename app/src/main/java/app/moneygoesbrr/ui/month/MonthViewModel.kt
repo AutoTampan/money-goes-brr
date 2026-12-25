@@ -9,11 +9,7 @@ import androidx.lifecycle.viewModelScope
 import app.moneygoesbrr.AppGraph
 import app.moneygoesbrr.advice.Alert
 import app.moneygoesbrr.advice.AlertKind
-import app.moneygoesbrr.advice.GoalFigures
 import app.moneygoesbrr.advice.alertFor
-import app.moneygoesbrr.advice.moneyFacts
-import app.moneygoesbrr.advice.savedPerMonth
-import app.moneygoesbrr.ai.AiException
 import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.data.NotEnoughException
 import app.moneygoesbrr.data.Saved
@@ -34,7 +30,6 @@ import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -49,8 +44,8 @@ data class Recorded(
     val isEmpty get() = entries.isEmpty() && moves.isEmpty()
 }
 
-/** The two pages of the bottom bar. They share the typing box and everything it shows. */
-enum class Tab { HOME, SAVING }
+/** The pages of the bottom bar. Home and Saving share the typing box and everything it shows. */
+enum class Tab { HOME, SAVING, ADVICE }
 
 /** Why a saving line or an Undo did nothing. */
 sealed interface Notice {
@@ -76,9 +71,6 @@ data class MonthTotals(
     val money: Long?,
     val isCurrent: Boolean,
 )
-
-/** What the AI answered. Nothing was saved for it. */
-data class Advice(val question: String, val answer: String)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateHandle) : ViewModel() {
@@ -148,15 +140,12 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         private set
     var notice by mutableStateOf<Notice?>(null)
         private set
-    var advice by mutableStateOf<Advice?>(null)
-        private set
-
     /** A line that may be spending or a question. The person decides. */
     var unsure by mutableStateOf<String?>(null)
         private set
 
-    /** A question that waits until the person agrees to send their totals. */
-    var needsConsent by mutableStateOf<String?>(null)
+    /** A question on its way to the advice chat. */
+    var question by mutableStateOf<String?>(null)
         private set
     var busy by mutableStateOf(false)
         private set
@@ -171,8 +160,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         saved[MOVES] = longArrayOf()
         unused = emptyList()
         problem = null
-        advice = null
-        needsConsent = null
+        question = null
     }
 
     fun type(value: String) {
@@ -214,7 +202,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         work {
             unsure = null
             when (val result = graph.recorder.record(line, spent)) {
-                RecordResult.Question -> adviseOn(line)
+                RecordResult.Question -> ask(line)
                 RecordResult.Unsure -> unsure = line
                 is RecordResult.Done -> {
                     type("")
@@ -222,7 +210,6 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
                     keepAsks(asks.map { it.copy(latest = false) } +
                         result.asks.mapIndexed { index, ask -> OpenAsk(next + index, ask, latest = true) })
                     unused = result.unused
-                    advice = null
                     saved[IDS] = result.savedIds.toLongArray()
                     saved[MOVES] = result.moveIds.toLongArray()
                     refreshToday()
@@ -241,46 +228,16 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         is RecordResult.Done, RecordResult.Question, RecordResult.Unsure -> error("Handled by the caller")
     }
 
-    /** Asks for advice without reading the line first. */
-    fun ask(question: String) = work { adviseOn(question) }
-
-    fun agree() {
-        val question = needsConsent ?: return
-        graph.choices.adviceAllowed = true
-        graph.choices.goalAdviceAllowed = true
-        needsConsent = null
-        ask(question)
-    }
-
-    fun refuse() { needsConsent = null }
-
-    fun closeAdvice() { advice = null }
-
-    private suspend fun adviseOn(question: String) {
-        val goals = graph.repo.goals().first()
-        if (!graph.choices.adviceAllowed || (goals.isNotEmpty() && !graph.choices.goalAdviceAllowed)) {
-            needsConsent = question
-            return
-        }
+    /** Asks in the advice chat, without reading the line first. */
+    fun ask(line: String) {
+        question = line
         unsure = null
-        val today = graph.today()
-        val facts = moneyFacts(
-            question, today, graph.repo.month(YearMonth.from(today)).first(), graph.repo.money().first(),
-            graph.repo.usualPerDay(today),
-            goals.map { GoalFigures(it, savedPerMonth(graph.repo.movesOf(it.goal.id).first(), today)) },
-        )
-        try {
-            advice = Advice(question, graph.ai.advise(question, facts))
-            if (text == question) type("")
-            saved[MONTH] = YearMonth.from(today).toString()
-            // Like the next Add, an answer takes the place of what was saved before.
-            saved[IDS] = longArrayOf()
-            saved[MOVES] = longArrayOf()
-            unused = emptyList()
-        } catch (e: AiException) {
-            problem = e.problem
-        }
+        if (text == line) type("")
+        show(Tab.ADVICE)
     }
+
+    /** The advice chat has the question now. */
+    fun questionTaken() { question = null }
 
     fun setTotal(amount: Long) = work { graph.repo.setTotal(amount, graph.today()) }
 

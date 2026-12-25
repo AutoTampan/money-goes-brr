@@ -62,7 +62,7 @@ import java.time.LocalDate
 
 @Composable
 fun BottomBar(tab: Tab, show: (Tab) -> Unit) = Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp)) {
-    listOf(Triple(Tab.HOME, "Home", Icons.Home), Triple(Tab.SAVING, "Saving", Icons.Target)).forEach { (value, label, icon) ->
+    listOf(Triple(Tab.HOME, "Home", Icons.Home), Triple(Tab.SAVING, "Saving", Icons.Target), Triple(Tab.ADVICE, "Advice", Icons.Chat)).forEach { (value, label, icon) ->
         val on = value == tab
         val pill by animateColorAsState(if (on) Red else Color.Transparent, tween(200), label = "tab")
         Pressable({ show(value) }, Modifier.weight(1f), shape = RoundedCornerShape(18.dp), selected = on) {

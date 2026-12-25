@@ -8,6 +8,9 @@ such as `masuk 500rb` or `gaji 5jt`. Tap it to correct it. The same box answers 
 The Saving page holds goals. `add 100k to laptop` or `nabung 100rb` moves money from "your money" into a goal,
 and `take 50k from laptop` moves it back. The app only keeps count and never moves real money.
 
+The Advice page is one ongoing chat with the AI. It looks up spending, income and goals to answer questions such as
+`how much was coffee in november`, and remembers what was said. It can't change any record.
+
 ## Install or update
 
 To install it the first time:
@@ -29,9 +32,9 @@ Simple lines work without it. For messier sentences, the app asks Google's Gemin
 1. In the app, open Settings and tap **Get a free key**. Sign in and create a key.
 2. Copy it, go back to the app, tap **Add** and paste it.
 
-To read a line, the app sends only that line, the names of the categories and saving goals, and today's date. To
-give advice, it also sends the total, this month's figures by category and the figures of each goal, after
-asking once. It never sends the list of entries.
+To read a line, the app sends only that line, the names of the categories and saving goals, and today's date. For
+a question in the advice chat, after asking once, it sends the chat, the total, this month's figures, the
+goals, and the entries that the AI looks up for that question. Older messages of a long chat are sent as short notes.
 On the free plan, Google uses what it gets to improve its products. The key is stored encrypted on the phone.
 
 ## Backup
@@ -39,7 +42,7 @@ On the free plan, Google uses what it gets to improve its products. The key is s
 Settings, then **Save backup**. Choose Google Drive to keep the file off the phone. **Restore** replaces
 everything on the phone with the file. Files without a typed total, such as those from 1.0, count it from the entries. The Gemini key is not in the backup.
 
-Settings, then **Delete all records** empties the app: entries, the total and the saving goals. It asks first and
+Settings, then **Delete all records** empties the app: entries, the total, the saving goals and the advice chat. It asks first and
 can't be undone. Categories, the theme and the Gemini key stay.
 
 ## Building

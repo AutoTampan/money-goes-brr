@@ -1,5 +1,8 @@
 package app.moneygoesbrr.backup
 
+import app.moneygoesbrr.model.Chat
+import app.moneygoesbrr.model.ChatMessage
+import app.moneygoesbrr.model.ChatNotes
 import app.moneygoesbrr.model.Direction.IN
 import app.moneygoesbrr.model.Direction.OUT
 import app.moneygoesbrr.model.Entry
@@ -58,10 +61,19 @@ class BackupCodecTest {
         refuses(snapshot.copy(entries = listOf(entry.copy(fromGoal = 15_001))))
     }
 
+    @Test fun keepsTheChat() {
+        val messages = listOf(ChatMessage(4, true, "hi", entry.date), ChatMessage(5, false, "Hello!", entry.date))
+        for (notes in listOf(null, ChatNotes("Wants a laptop.", 4))) {
+            val all = snapshot.copy(chat = Chat(messages, notes))
+            assertEquals(all, BackupCodec.decode(BackupCodec.encode(all)))
+        }
+        refuses(snapshot.copy(chat = Chat(messages + messages)))
+    }
+
     @Test fun refusesOtherFiles() {
         listOf("", "{}", "[]", "hello", good.take(good.length / 2),
             good.replace("money goes brr", "other app"),
-            good.replace(Regex(""""version":\s*3"""), "\"version\": 4")).forEach(::refuses)
+            good.replace(Regex(""""version":\s*4"""), "\"version\": 5")).forEach(::refuses)
     }
 
     @Test fun refusesRecordsThatDoNotFit() {

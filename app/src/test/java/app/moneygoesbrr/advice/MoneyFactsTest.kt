@@ -60,12 +60,19 @@ class MoneyFactsTest {
         assertEquals(150L, savedPerMonth(listOf(move(200, 59), move(100, 3)), today))
     }
 
+    private fun check(answer: String, question: String) =
+        checkAdvice(answer, amounts(question) + amounts(facts(question).toString()))
+
     @Test fun dropsSentencesWithMadeUpAmounts() {
         val question = "can i buy headphones 300k"
-        assertEquals("You’d have Rp1.250.000 left. Maybe wait.", checkAdvice(
-            "You’d have Rp1.250.000 left. In a year that is Rp9.999.000! **Maybe wait.**", question, facts(question)))
-        assertEquals("Rp300.000 is fine.", checkAdvice("Rp300.000 is fine.", question, facts(question)))
-        val phone = "can i buy a phone 2jt"
-        assertEquals("You’d be Rp450.000 short.", checkAdvice("You’d be Rp450.000 short.", phone, facts(phone)))
+        assertEquals("You’d have Rp1.250.000 left. Maybe wait.", check(
+            "You’d have Rp1.250.000 left. In a year that is Rp9.999.000! **Maybe wait.**", question))
+        assertEquals("Rp300.000 is fine.", check("Rp300.000 is fine.", question))
+        assertEquals("You’d be Rp450.000 short.", check("You’d be Rp450.000 short.", "can i buy a phone 2jt"))
     }
+
+    @Test fun keepsShortLists() = assertEquals(
+        "Biggest:\n• Food, Rp240.000\n• Transport",
+        check("## Biggest:\n\n- Food, Rp240.000\n* Bills, Rp7.000.000\n- Transport", "what was biggest"),
+    )
 }

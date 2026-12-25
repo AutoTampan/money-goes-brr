@@ -212,7 +212,7 @@ private fun BackupCard(model: SettingsViewModel) {
     Card(padding = PaddingValues(14.dp)) {
         Heading("Backup")
         Text(
-            "Saves your total and every entry to a file. Choose Google Drive to keep it off this phone.",
+            "Saves your total, every entry, your goals and the advice chat to a file. Choose Google Drive to keep it off this phone.",
             Modifier.padding(top = 2.dp, bottom = 10.dp), color = palette.muted, fontSize = 15.sp,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -227,7 +227,7 @@ private fun BackupCard(model: SettingsViewModel) {
 private fun ResetCard(model: SettingsViewModel) = Card(padding = PaddingValues(14.dp)) {
     Heading("Reset")
     Text(
-        "Deletes every entry, your total and your saving goals. Categories, theme and Gemini key stay.",
+        "Deletes every entry, your total, your saving goals and the advice chat. Categories, theme and Gemini key stay.",
         Modifier.padding(top = 2.dp, bottom = 10.dp), color = palette.muted, fontSize = 15.sp,
     )
     PillButton("Delete all records", model::askReset, Modifier.fillMaxWidth())

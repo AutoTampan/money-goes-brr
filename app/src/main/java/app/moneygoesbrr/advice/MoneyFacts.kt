@@ -18,8 +18,8 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * Everything the AI may use to answer [question], worked out here so it never has to calculate.
- * It holds totals and saving goals, never single entries.
+ * How things are now, sent along with every [question], and worked out here so the AI never has to
+ * calculate. It holds totals and saving goals. For anything else the AI uses [lookUp].
  */
 fun moneyFacts(
     question: String, today: LocalDate, summary: MonthSummary, money: Long?, usualPerDay: Long?,
@@ -97,15 +97,15 @@ fun savedPerMonth(moves: List<GoalMove>, today: LocalDate): Long? {
     return if (days < ENOUGH_DAYS) null else (moves.sumOf { it.amount } * 30 / maxOf(days, 30)).coerceAtLeast(0)
 }
 
-private val SENTENCE_END = Regex("""(?<=[.!?])\s+|\s*\n\s*""")
-private val MARKDOWN = Regex("""\*\*|__|^#+\s*|^[*-]\s+""", RegexOption.MULTILINE)
+private val SENTENCE_END = Regex("""(?<=[.!?])\s+""")
+private val MARKDOWN = Regex("""\*\*|__|^#+\s*""", RegexOption.MULTILINE)
+private val BULLET = Regex("""^\s*[*-]\s+""", RegexOption.MULTILINE)
 
-/** Removes every sentence with an amount that is not in [facts] or the [question]. The AI can't make one up. */
-fun checkAdvice(answer: String, question: String, facts: JsonObject): String {
-    val known = amounts(question) + amounts(facts.toString())
-    return answer.replace(MARKDOWN, "").trim().split(SENTENCE_END)
-        .filter { it.isNotBlank() && known.containsAll(amounts(it)) }.joinToString(" ")
-}
+/** Removes every sentence with an amount that is not [known]. The AI can't make one up. */
+fun checkAdvice(answer: String, known: Set<Long>): String =
+    answer.replace(MARKDOWN, "").replace(BULLET, "• ").lines().map { line ->
+        line.trim().split(SENTENCE_END).filter { known.containsAll(amounts(it)) }.joinToString(" ")
+    }.filter { it.isNotBlank() && it != "•" }.joinToString("\n")
 
 /** Without the minus, because "you'd be Rp5.000 short" is a fair way to say -Rp5.000. */
-private fun amounts(text: String): Set<Long> = findAmounts(text.replace("-Rp", " Rp")).map { it.value }.toSet()
+fun amounts(text: String): Set<Long> = findAmounts(text.replace("-Rp", " Rp")).map { it.value }.toSet()
