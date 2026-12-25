@@ -78,6 +78,11 @@ import app.moneygoesbrr.text.formatRupiah
 import app.moneygoesbrr.text.groupThousands
 import app.moneygoesbrr.text.readAmount
 import app.moneygoesbrr.ui.Route
+import app.moneygoesbrr.ui.advice.AdviceChat
+import app.moneygoesbrr.ui.advice.AdviceConsent
+import app.moneygoesbrr.ui.advice.AdviceInput
+import app.moneygoesbrr.ui.advice.AdviceViewModel
+import app.moneygoesbrr.ui.advice.CHECK_UP
 import app.moneygoesbrr.ui.fullTitle
 import app.moneygoesbrr.ui.goals.BottomBar
 import app.moneygoesbrr.ui.goals.GoalAskCard
@@ -93,7 +98,6 @@ import app.moneygoesbrr.ui.parts.LineIcon
 import app.moneygoesbrr.ui.parts.MoneyText
 import app.moneygoesbrr.ui.parts.PlainField
 import app.moneygoesbrr.ui.parts.Pressable
-import app.moneygoesbrr.ui.parts.QuestionDialog
 import app.moneygoesbrr.ui.parts.RoundButton
 import app.moneygoesbrr.ui.parts.TextAction
 import app.moneygoesbrr.ui.parts.cardShadow
@@ -107,11 +111,10 @@ import java.time.YearMonth
 import kotlinx.coroutines.delay
 
 private val nothing = MonthSummary(0, 0, emptyList())
-private const val CHECK_UP = "How’s my month going?"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
+fun MonthScreen(model: MonthViewModel, advice: AdviceViewModel, open: (Route) -> Unit) {
     val month by model.month.collectAsStateWithLifecycle()
     val totals by model.totals.collectAsStateWithLifecycle()
     val recorded by model.recorded.collectAsStateWithLifecycle()
@@ -139,22 +142,31 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
         }
     }
 
-    LaunchedEffect(model.advice, model.unsure) {
-        if (model.advice != null || model.unsure != null) {
+    LaunchedEffect(model.question) {
+        model.question?.let {
+            focus.clearFocus()
+            advice.ask(it)
+            model.questionTaken()
+        }
+    }
+
+    LaunchedEffect(model.unsure) {
+        if (model.unsure != null) {
             focus.clearFocus()
             scroll.animateScrollTo(0)
         }
     }
 
     LaunchedEffect(tab) { scroll.scrollTo(0) }
-    BackHandler(tab == Tab.SAVING) { model.show(Tab.HOME) }
+    BackHandler(tab != Tab.HOME) { model.show(Tab.HOME) }
 
     // Screen readers shouldn't reach the page behind a dialog.
-    val dialog = settingMoney || model.needsConsent != null
+    val dialog = settingMoney || advice.needsConsent
     val behind = if (dialog) Modifier.clearAndSetSemantics { } else Modifier
     Column(behind.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar(tab, hidden, model::toggleHidden) { open(Route.Settings) }
-        Column(Modifier.weight(1f).verticalScroll(scroll)) {
+        if (tab == Tab.ADVICE) AdviceChat(advice, model.today, Modifier.weight(1f))
+        else Column(Modifier.weight(1f).verticalScroll(scroll)) {
             if (tab == Tab.HOME) {
                 val canSet = totals?.isCurrent == true
                 SpendingRing(
@@ -168,7 +180,6 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
                 goals?.let { SavedTotal(it) }
             }
             Appearing(model.unsure != null) { UnsureCard(model) }
-            Appearing(model.advice != null) { AdviceCard(model) }
             Appearing(hasNews) { News(model, recorded, totals?.money, open) }
             if (tab == Tab.HOME) {
                 Appearing(alert != null) { AlertCard(alert, model::closeAlert) }
@@ -180,7 +191,8 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
                 goals?.let { Goals(it, model.today, open) }
             }
         }
-        InputArea(model, tab, goals?.firstOrNull()?.goal?.name, open)
+        if (tab == Tab.ADVICE) AdviceInput(advice, open)
+        else InputArea(model, tab, goals?.firstOrNull()?.goal?.name, open)
         // The keyboard needs the room.
         if (!WindowInsets.isImeVisible) BottomBar(tab, model::show)
     }
@@ -190,16 +202,7 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
             if (hasTotal) model::clearTotal else null,
         ) { settingMoney = false }
     }
-    model.needsConsent?.let {
-        QuestionDialog(
-            "Before your first advice",
-            "To answer, the AI needs your question, your total, this month’s spending by category and income, " +
-                "and your saving goals. " +
-                "It doesn’t get your list of entries. On the free plan, Google can use what it gets to improve " +
-                "its products.",
-            "OK, ask", model::agree, model::refuse,
-        )
-    }
+    if (advice.needsConsent) AdviceConsent(advice)
 }
 
 @Composable
@@ -226,9 +229,13 @@ private fun TopBar(tab: Tab, hidden: Boolean, onHide: () -> Unit, onSettings: ()
 ) {
     Text(
         buildAnnotatedString {
-            if (tab == Tab.SAVING) append("Saving") else {
-                append("money goes ")
-                withStyle(SpanStyle(palette.accentText)) { append("brr") }
+            when (tab) {
+                Tab.HOME -> {
+                    append("money goes ")
+                    withStyle(SpanStyle(palette.accentText)) { append("brr") }
+                }
+                Tab.SAVING -> append("Saving")
+                Tab.ADVICE -> append("Advice")
             }
         },
         Modifier.semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Medium,
@@ -388,10 +395,7 @@ private fun AskCard(
 private fun InputArea(model: MonthViewModel, tab: Tab, goal: String?, open: (Route) -> Unit) = Column(
     Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
 ) {
-    // Keeps the last problem while the note slides away.
-    var shown by remember { mutableStateOf(AiProblem.UNREACHABLE) }
-    LaunchedEffect(model.problem) { model.problem?.let { shown = it } }
-    Appearing(model.problem != null) { AiNote(model.problem ?: shown, model.text.isNotBlank()) { open(Route.Settings) } }
+    AiProblemNote(model.problem, model.text.isNotBlank()) { open(Route.Settings) }
 
     Appearing(model.notice != null) { NoticeCard(model.notice) { open(Route.GoalForm()) } }
 
@@ -425,10 +429,10 @@ private fun InputArea(model: MonthViewModel, tab: Tab, goal: String?, open: (Rou
 }
 
 @Composable
-private fun AddButton(busy: Boolean, ready: Boolean, onClick: () -> Unit) {
+internal fun AddButton(busy: Boolean, ready: Boolean, onClick: () -> Unit, description: String = "Add") {
     val scale by animateFloatAsState(if (ready || busy) 1f else 0.9f, label = "add")
     Pressable(
-        onClick, Modifier.size(50.dp * scale), enabled = !busy, background = Red, description = "Add",
+        onClick, Modifier.size(50.dp * scale), enabled = !busy, background = Red, description = description,
     ) {
         Crossfade(busy, label = "add icon") { waiting ->
             Box(Modifier.fillMaxSize(), Alignment.Center) {
@@ -438,6 +442,11 @@ private fun AddButton(busy: Boolean, ready: Boolean, onClick: () -> Unit) {
         }
     }
 }
+
+/** Says why the AI gave nothing, while there is a [problem]. */
+@Composable
+internal fun AiProblemNote(problem: AiProblem?, hasText: Boolean, onSettings: () -> Unit) =
+    Appearing(problem != null) { lastOf(problem)?.let { AiNote(it, hasText, onSettings) } }
 
 @Composable
 private fun AiNote(problem: AiProblem, hasText: Boolean, onSettings: () -> Unit) {

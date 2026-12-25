@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
+  "versionCode": 9,
   "versionName": "1.7",
   "file": "money-goes-brr-1.7.apk",
-  "size": 10737619,
-  "sha256": "c7a51fc027c1c964683150cd37baf294a0dc5da51172b77d9b80b2134611d225",
-  "notes": "Salary, rent and other money can now repeat by itself every month."
+  "size": 10834475,
+  "sha256": "e045c1b06951154e707ec0d5df194ca0ae8d8feb6d96c337c5eca344b97f45c0",
+  "notes": "New: an Advice page that knows your account, money that repeats every month, and a home screen widget."
 }

@@ -43,6 +43,7 @@ class MoneyRepository(
     private val dao = db.money()
     private val goalDao = db.goals()
     private val repeatDao = db.repeats()
+    private val chatDao = db.chat()
 
     fun categories(): Flow<List<Category>> = dao.categories().map { rows -> rows.map { it.toModel() } }
 
@@ -262,12 +263,12 @@ class MoneyRepository(
         Snapshot(dao.categoriesNow().map { it.toModel() }, dao.allEntries().map { it.toModel() },
             dao.moneyNow()?.let { Total(it.amount, it.day, it.setAt) },
             goalDao.allGoals().map { it.toModel() }, goalDao.allMoves().map { it.toModel() },
-            repeatDao.allRepeats().map { it.toModel() })
+            repeatDao.allRepeats().map { it.toModel() }, chatDao.everything())
     }
 
     /**
      * Replaces every record. Entries and moves get new ids, so an Undo that still points at an old id
-     * can't touch a restored one.
+     * can't touch a restored one. The advice chat stays if the backup has none.
      */
     suspend fun replaceAll(snapshot: Snapshot) = db.withTransaction {
         goalDao.deleteAllMoves()
@@ -285,11 +286,14 @@ class MoneyRepository(
         // Without one in the backup, the money is counted from the entries.
         dao.deleteMoney()
         snapshot.total?.let { dao.setMoney(MoneyRow(ONLY, it.amount, it.day, it.setAt)) }
+        snapshot.chat?.let { chatDao.replace(it) }
         Unit
     }
 
-    /** Deletes every entry, saving goal, repeat and the typed total. Categories stay. */
+    /** Deletes every entry, saving goal, repeat, the typed total and the advice chat. Categories stay. */
     suspend fun deleteAll() = db.withTransaction {
+        chatDao.deleteMessages()
+        chatDao.deleteNotes()
         goalDao.deleteAllMoves()
         goalDao.deleteAllGoals()
         dao.deleteAllEntries()

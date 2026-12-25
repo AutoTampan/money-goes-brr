@@ -4,7 +4,9 @@ import app.moneygoesbrr.model.CategoryTotal
 import app.moneygoesbrr.model.Goal
 import app.moneygoesbrr.model.GoalMove
 import app.moneygoesbrr.model.GoalProgress
+import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.MonthSummary
+import app.moneygoesbrr.model.Repeat
 import app.moneygoesbrr.testCategories
 import java.time.LocalDate
 import java.time.YearMonth
@@ -51,6 +53,15 @@ class MoneyFactsTest {
         assertNull(facts("x")["saving_goals"])
     }
 
+    @Test fun knowsWhatRepeats() {
+        val today = LocalDate.of(2026, 12, 25)
+        val salary = Repeat(1, 6_000_000, Direction.IN, "gaji", 8, 28, LocalDate.of(2026, 12, 28))
+        val known = moneyFacts("when is payday", today, summary, 0, null, repeats = listOf(salary))
+            .getValue("repeats_every_month").jsonArray.single().jsonObject
+        assertEquals("Rp6.000.000", known["amount"]!!.jsonPrimitive.content)
+        assertEquals("2026-12-28", known["next"]!!.jsonPrimitive.content)
+    }
+
     @Test fun averageSaving() {
         val today = LocalDate.of(2026, 12, 25)
         fun move(amount: Long, daysAgo: Long) = GoalMove(1, 1, amount, today.minusDays(daysAgo), 1)
@@ -60,12 +71,19 @@ class MoneyFactsTest {
         assertEquals(150L, savedPerMonth(listOf(move(200, 59), move(100, 3)), today))
     }
 
+    private fun check(answer: String, question: String) =
+        checkAdvice(answer, amounts(question) + amounts(facts(question).toString()))
+
     @Test fun dropsSentencesWithMadeUpAmounts() {
         val question = "can i buy headphones 300k"
-        assertEquals("You’d have Rp1.250.000 left. Maybe wait.", checkAdvice(
-            "You’d have Rp1.250.000 left. In a year that is Rp9.999.000! **Maybe wait.**", question, facts(question)))
-        assertEquals("Rp300.000 is fine.", checkAdvice("Rp300.000 is fine.", question, facts(question)))
-        val phone = "can i buy a phone 2jt"
-        assertEquals("You’d be Rp450.000 short.", checkAdvice("You’d be Rp450.000 short.", phone, facts(phone)))
+        assertEquals("You’d have Rp1.250.000 left. Maybe wait.", check(
+            "You’d have Rp1.250.000 left. In a year that is Rp9.999.000! **Maybe wait.**", question))
+        assertEquals("Rp300.000 is fine.", check("Rp300.000 is fine.", question))
+        assertEquals("You’d be Rp450.000 short.", check("You’d be Rp450.000 short.", "can i buy a phone 2jt"))
     }
+
+    @Test fun keepsShortLists() = assertEquals(
+        "Biggest:\n• Food, Rp240.000\n• Transport",
+        check("## Biggest:\n\n- Food, Rp240.000\n* Bills, Rp7.000.000\n- Transport", "what was biggest"),
+    )
 }

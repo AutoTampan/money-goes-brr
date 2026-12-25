@@ -81,4 +81,6 @@ data class Snapshot(
     val categories: List<Category>, val entries: List<Entry>, val total: Total? = null,
     val goals: List<Goal> = emptyList(), val moves: List<GoalMove> = emptyList(),
     val repeats: List<Repeat> = emptyList(),
+    /** Null in a backup from before there was a chat. */
+    val chat: Chat? = null,
 )

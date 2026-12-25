@@ -6,9 +6,11 @@ import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import androidx.core.content.pm.PackageInfoCompat
+import app.moneygoesbrr.advice.Advisor
 import app.moneygoesbrr.ai.AiReader
 import app.moneygoesbrr.ai.GeminiClient
 import app.moneygoesbrr.data.AppDatabase
+import app.moneygoesbrr.data.ChatRepository
 import app.moneygoesbrr.data.ChoiceStorage
 import app.moneygoesbrr.data.Cipher
 import app.moneygoesbrr.data.KeyStorage
@@ -52,6 +54,8 @@ class AppGraph(
     val theme = ThemeStorage(prefs)
     val choices = ChoiceStorage(prefs)
     val ai = ai(keys)
+    val chat = ChatRepository(db)
+    val advisor = Advisor(repo, chat, this.ai, today)
     val recorder = EntryRecorder(repo, this.ai, today)
 
     /** Records the repeating money whose day has come. Safe to call at any time and as often as needed. */

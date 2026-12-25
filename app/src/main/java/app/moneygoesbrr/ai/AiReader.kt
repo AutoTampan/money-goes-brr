@@ -1,6 +1,7 @@
 package app.moneygoesbrr.ai
 
 import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.model.Chat
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -22,6 +23,14 @@ data class AiEntry(
     val date: String,
 )
 
+/** Searches the entries. */
+const val TOOL_LOOK_UP = "look_up"
+/** Does one sum. */
+const val TOOL_CALCULATE = "calculate"
+
+/** [figures] are how things are now, and [memory] is what was said before. */
+data class ChatRequest(val question: String, val today: LocalDate, val figures: JsonObject, val memory: Chat)
+
 enum class LineKind { ENTRIES, QUESTION, UNSURE }
 
 /** What a typed line is. [entries] are what it records if it is not a question. */
@@ -35,6 +44,12 @@ interface AiReader {
     /** Throws [AiException] when there is no usable answer. */
     suspend fun read(line: String, categories: List<Category>, goals: List<String>, today: LocalDate): AiLine
 
-    /** Answers a money question from [facts] only. Throws [AiException] when there is no usable answer. */
-    suspend fun advise(question: String, facts: JsonObject): String
+    /**
+     * Answers a question in the advice chat. [tool] runs a tool the AI asks for, by name and with its
+     * arguments, and gives what the AI gets back. Throws [AiException] when there is no usable answer.
+     */
+    suspend fun converse(request: ChatRequest, tool: suspend (String, JsonObject) -> JsonObject): String
+
+    /** Condenses a part of the chat, with the notes from before it, into new notes. Throws [AiException]. */
+    suspend fun summarize(chat: Chat): String
 }

@@ -153,7 +153,9 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             val now = graph.repo.snapshot()
             val goals = now.goals.count { !it.closed }
-            if (now.entries.isEmpty() && now.goals.isEmpty() && now.total == null && now.repeats.isEmpty()) {
+            if (now.entries.isEmpty() && now.goals.isEmpty() && now.total == null && now.repeats.isEmpty() &&
+                now.chat?.messages.isNullOrEmpty()
+            ) {
                 message = "There is nothing to delete"
                 return@launch
             }
@@ -161,7 +163,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
                 entries(now.entries.size),
                 if (goals == 0) null else if (goals == 1) "1 saving goal" else "$goals saving goals",
             ).joinToString(" and ")
-            resetQuestion = "This deletes $what, and “your money” starts over. " +
+            resetQuestion = "This deletes $what, and “your money” and the advice chat start over. " +
                 (if (now.repeats.isEmpty()) "" else "Your repeating money stops too. ") + "You can’t undo it. " +
                 "To keep a copy, cancel and save a backup first."
         }
