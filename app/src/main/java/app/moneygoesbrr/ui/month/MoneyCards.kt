@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import app.moneygoesbrr.advice.Alert
 import app.moneygoesbrr.advice.AlertKind
 import app.moneygoesbrr.advice.percent
+import app.moneygoesbrr.text.formatRupiah
 import app.moneygoesbrr.text.readTotal
 import app.moneygoesbrr.ui.form.RupiahTransformation
 import app.moneygoesbrr.ui.parts.AppDialog
@@ -39,11 +40,11 @@ import app.moneygoesbrr.ui.parts.PillButton
 import app.moneygoesbrr.ui.parts.RoundButton
 import app.moneygoesbrr.ui.theme.palette
 
-private val outside = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+internal val outside = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
 
 /** Keeps showing the last value while its card shrinks away. */
 @Composable
-private fun <T : Any> lastOf(value: T?): T? {
+internal fun <T : Any> lastOf(value: T?): T? {
     var last by remember { mutableStateOf(value) }
     if (value != null && value != last) last = value
     return value ?: last
@@ -87,7 +88,7 @@ fun AdviceCard(model: MonthViewModel) {
             Modifier.padding(end = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
         )
         Text(
-            "AI advice. Nothing was saved as spending.", Modifier.padding(top = 10.dp),
+            "AI advice. Nothing was recorded.", Modifier.padding(top = 10.dp),
             color = palette.muted, fontSize = 14.sp,
         )
     }
@@ -111,7 +112,7 @@ fun UnsureCard(model: MonthViewModel) {
 
 /** Sets or corrects the total. [now] fills the field, unless amounts are hidden. */
 @Composable
-fun MoneyDialog(now: Long?, onSave: (Long) -> Unit, onClose: () -> Unit) = AppDialog("Your money", onClose) {
+fun MoneyDialog(now: Long?, inGoals: Long, onSave: (Long) -> Unit, onClose: () -> Unit) = AppDialog("Your money", onClose) {
     var typed by rememberSaveable { mutableStateOf(now?.coerceAtLeast(0)?.toString().orEmpty()) }
     val amount = readTotal(typed)
     val save = { if (amount != null) { onSave(amount); onClose() } }
@@ -122,5 +123,8 @@ fun MoneyDialog(now: Long?, onSave: (Long) -> Unit, onClose: () -> Unit) = AppDi
         "Everything you have right now: cash, bank and e-wallets together. What you add from now on changes it.",
         color = palette.muted, fontSize = 15.sp,
     )
+    if (inGoals > 0) {
+        MoneyText("Leave out the ${formatRupiah(inGoals)} in your goals.", color = palette.muted, fontSize = 15.sp)
+    }
     DialogButtons(onClose, "Save", save, ready = amount != null)
 }

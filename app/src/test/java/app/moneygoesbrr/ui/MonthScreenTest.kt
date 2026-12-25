@@ -202,7 +202,7 @@ class MonthScreenTest {
         assertEquals(0, app.ai.advised.size)
         compose.onNodeWithText("OK, ask").performClick()
         app.waitForText("You can. You’d have Rp1.800.000 left.")
-        app.waitForText("AI advice. Nothing was saved as spending.")
+        app.waitForText("AI advice. Nothing was recorded.")
         assertEquals("Rp1.800.000", app.ai.advised.single().second["money_left_if_spent"]!!.jsonPrimitive.content)
         assertEquals(0, app.entries.size)
         app.field("What did you spend or get?").assert(!hasText("can i buy headphones 300k"))

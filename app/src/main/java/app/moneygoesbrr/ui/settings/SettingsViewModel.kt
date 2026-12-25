@@ -121,9 +121,11 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
             message = "This isn’t a money goes brr backup"
             return
         }
-        val now = graph.repo.snapshot().entries.size
+        val current = graph.repo.snapshot()
+        val now = current.entries.size
         toRestore = snapshot
-        restoreQuestion = "Replace ${entries(now)} on this phone with ${snapshot.entries.size} from the backup?"
+        restoreQuestion = "Replace ${entries(now)} on this phone with ${snapshot.entries.size} from the backup?" +
+            if (current.goals.any { !it.closed }) " Your saving goals are replaced too." else ""
     }
 
     fun cancelRestore() {

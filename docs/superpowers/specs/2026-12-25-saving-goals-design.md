@@ -1,7 +1,7 @@
 # Saving goals
 
-Status: approved by Dika on 2026-12-25. Drawn in docs/screens/saving-screens.png. Builds on version 1.1, ships as 1.3
-(versionCode 4), after the update check in 1.2.
+Status: approved by Dika on 2026-12-25. Drawn in docs/screens/saving-screens.png. Builds on version 1.1, ships as 1.4
+(versionCode 5), after the update check in 1.2 and the new intro in 1.3.
 
 - **Why:** money put aside should not get spent by accident, and the AI should be able to help with saving.
 - **Goal:** name, target, optional month to have it by, and a list of moves (+ in, - out, with a time). Saved = sum of moves.
@@ -21,7 +21,7 @@ Status: approved by Dika on 2026-12-25. Drawn in docs/screens/saving-screens.png
   A leftover returns to your money, and a shortfall comes out of it. Undo reverses all of it.
 - **Typed lines:** a save or take-out word (English or Indonesian: add, save, put, nabung, tabung, simpan, masukin / take,
   ambil, tarik), an amount, and a goal name or "saving"/"tabungan" is read on the phone and works offline. Anything less
-  clear goes to Gemini with the open goal names added, as a new kind. Its amounts are checked against the line, as today.
+  clear goes to Gemini with the open goal names added, as the directions SAVE and TAKE. Its amounts are checked against the line, as today.
   "laptop 5jt" without such a word is still spending. A question is never saved.
 - **Unclear lines:** no clear amount asks how much. "saving" with several goals asks which one, with one goal uses it, and with
   none offers New goal and keeps the text. Taking out more than the goal has is refused, with the amount it has.

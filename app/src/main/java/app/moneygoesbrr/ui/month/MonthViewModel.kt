@@ -9,14 +9,21 @@ import androidx.lifecycle.viewModelScope
 import app.moneygoesbrr.AppGraph
 import app.moneygoesbrr.advice.Alert
 import app.moneygoesbrr.advice.AlertKind
+import app.moneygoesbrr.advice.GoalFigures
 import app.moneygoesbrr.advice.alertFor
 import app.moneygoesbrr.advice.moneyFacts
+import app.moneygoesbrr.advice.savedPerMonth
 import app.moneygoesbrr.ai.AiException
 import app.moneygoesbrr.ai.AiProblem
+import app.moneygoesbrr.data.NotEnoughException
+import app.moneygoesbrr.data.Saved
 import app.moneygoesbrr.model.Ask
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.Entry
+import app.moneygoesbrr.model.Goal
+import app.moneygoesbrr.model.GoalMove
+import app.moneygoesbrr.model.GoalProgress
 import app.moneygoesbrr.model.MonthSummary
 import app.moneygoesbrr.record.RecordResult
 import app.moneygoesbrr.text.readAmount
@@ -35,11 +42,28 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** What the last Add did. It stays on screen until the next one. */
-data class Recorded(val entries: List<Pair<Entry, Category>>)
+data class Recorded(
+    val entries: List<Pair<Entry, Category>> = emptyList(), val moves: List<Pair<GoalMove, Goal>> = emptyList(),
+) {
+    val isEmpty get() = entries.isEmpty() && moves.isEmpty()
+}
+
+/** The two pages of the bottom bar. They share the typing box and everything it shows. */
+enum class Tab { HOME, SAVING }
+
+/** Why a saving line or an Undo did nothing. */
+sealed interface Notice {
+    data object NoGoal : Notice
+    data class NotEnough(val goal: String, val has: Long) : Notice
+    data class CannotUndo(val goal: String) : Notice
+}
 
 /** A question on screen. [latest] ones came from the last Add, so Undo removes them too. */
 @Serializable
-data class OpenAsk(val id: Int, val ask: Ask, val latest: Boolean)
+data class OpenAsk(val id: Int, val ask: Ask, val latest: Boolean) {
+    /** False when only the goal is missing. */
+    val needsAmount: Boolean get() = ask.saving?.amount == null
+}
 
 /** The month travels with its totals, so the two never show out of step. */
 data class MonthTotals(
@@ -88,15 +112,22 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         } }
         .stateIn(viewModelScope, WhileSubscribed(5_000), null)
 
+    val goals: StateFlow<List<GoalProgress>?> = graph.repo.goals().stateIn(viewModelScope, WhileSubscribed(5_000), null)
+    val tab: StateFlow<Tab> = saved.getStateFlow(TAB, Tab.HOME)
+
+    fun show(tab: Tab) { saved[TAB] = tab }
+
     private val savedIds = saved.getStateFlow(IDS, longArrayOf())
-    val recorded: StateFlow<Recorded> = savedIds
-        .flatMapLatest { graph.repo.entriesById(it.toList()) }
-        .combine(graph.repo.categories()) { entries, categories ->
-            Recorded(entries.mapNotNull { entry ->
-                categories.find { it.id == entry.categoryId }?.let { entry to it }
-            })
-        }
-        .stateIn(viewModelScope, WhileSubscribed(5_000), Recorded(emptyList()))
+    private val savedMoves = saved.getStateFlow(MOVES, longArrayOf())
+    val recorded: StateFlow<Recorded> = combine(
+        savedIds.flatMapLatest { graph.repo.entriesById(it.toList()) }, graph.repo.categories(),
+        savedMoves.flatMapLatest { graph.repo.movesById(it.toList()) }, graph.repo.goals(),
+    ) { entries, categories, moves, goals ->
+        Recorded(
+            entries.mapNotNull { entry -> categories.find { it.id == entry.categoryId }?.let { entry to it } },
+            moves.mapNotNull { move -> goals.find { it.goal.id == move.goalId }?.let { move to it.goal } },
+        )
+    }.stateIn(viewModelScope, WhileSubscribed(5_000), Recorded())
 
     var text by mutableStateOf(saved.get<String>(TEXT).orEmpty())
         private set
@@ -109,6 +140,8 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
     var unused by mutableStateOf(emptyList<Long>())
         private set
     var problem by mutableStateOf<AiProblem?>(null)
+        private set
+    var notice by mutableStateOf<Notice?>(null)
         private set
     var advice by mutableStateOf<Advice?>(null)
         private set
@@ -127,6 +160,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         text = value
         saved[TEXT] = value
         if (value != unsure) unsure = null
+        notice = null
     }
 
     private fun keepAsks(value: List<OpenAsk>) {
@@ -171,13 +205,21 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
                     unused = result.unused
                     advice = null
                     saved[IDS] = result.savedIds.toLongArray()
+                    saved[MOVES] = result.moveIds.toLongArray()
                     refreshToday()
                     saved[MONTH] = YearMonth.from(today).toString()
                 }
-                is RecordResult.AiFailed -> problem = result.problem
-                else -> TODO()
+                else -> explain(result)
             }
         }
+    }
+
+    /** Says why nothing was saved. The text stays in the box. */
+    private fun explain(result: RecordResult) = when (result) {
+        is RecordResult.AiFailed -> problem = result.problem
+        is RecordResult.NotEnough -> notice = Notice.NotEnough(result.goal, result.has)
+        RecordResult.NoGoal -> notice = Notice.NoGoal
+        is RecordResult.Done, RecordResult.Question, RecordResult.Unsure -> error("Handled by the caller")
     }
 
     /** Asks for advice without reading the line first. */
@@ -186,6 +228,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
     fun agree() {
         val question = needsConsent ?: return
         graph.choices.adviceAllowed = true
+        graph.choices.goalAdviceAllowed = true
         needsConsent = null
         ask(question)
     }
@@ -195,7 +238,8 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
     fun closeAdvice() { advice = null }
 
     private suspend fun adviseOn(question: String) {
-        if (!graph.choices.adviceAllowed) {
+        val goals = graph.repo.goals().first()
+        if (!graph.choices.adviceAllowed || (goals.isNotEmpty() && !graph.choices.goalAdviceAllowed)) {
             needsConsent = question
             return
         }
@@ -204,6 +248,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         val facts = moneyFacts(
             question, today, graph.repo.month(YearMonth.from(today)).first(), graph.repo.money().first(),
             graph.repo.usualPerDay(today),
+            goals.map { GoalFigures(it, savedPerMonth(graph.repo.movesOf(it.goal.id).first(), today)) },
         )
         try {
             advice = Advice(question, graph.ai.advise(question, facts))
@@ -211,6 +256,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
             saved[MONTH] = YearMonth.from(today).toString()
             // Like the next Add, an answer takes the place of what was saved before.
             saved[IDS] = longArrayOf()
+            saved[MOVES] = longArrayOf()
             unused = emptyList()
         } catch (e: AiException) {
             problem = e.problem
@@ -225,23 +271,34 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
 
     fun answer(open: OpenAsk, typed: String) {
         val amount = readAmount(typed) ?: return
-        work {
-            when (val result = graph.recorder.answer(open.ask, amount)) {
-                is RecordResult.Done -> {
-                    skip(open)
-                    saved[IDS] = savedIds.value + result.savedIds
-                }
-                is RecordResult.AiFailed -> problem = result.problem
-                else -> error("An answer is never a question")
-            }
-        }
+        work { finish(open, graph.recorder.answer(open.ask, amount)) }
+    }
+
+    /** The answer to "which goal?" */
+    fun choose(open: OpenAsk, goalId: Long) = work { finish(open, graph.recorder.choose(open.ask, goalId)) }
+
+    private fun finish(open: OpenAsk, result: RecordResult) {
+        if (result !is RecordResult.Done) return explain(result)
+        // An amount can be answered while its goal is still a question.
+        val next = result.asks.singleOrNull()
+        keepAsks(asks.mapNotNull { if (it.id != open.id) it else next?.let { ask -> it.copy(ask = ask) } })
+        saved[IDS] = savedIds.value + result.savedIds
+        saved[MOVES] = savedMoves.value + result.moveIds
     }
 
     fun skip(open: OpenAsk) = keepAsks(asks.filter { it.id != open.id })
 
     fun undo() = work {
-        graph.repo.delete(savedIds.value.toList())
+        // Money in a goal that has ended since can't be taken back, so only what is on screen counts.
+        val shown = recorded.value
+        try {
+            graph.repo.undo(Saved(shown.entries.map { it.first.id }, shown.moves.map { it.first.id }))
+        } catch (e: NotEnoughException) {
+            notice = Notice.CannotUndo(e.goal)
+            return@work
+        }
         saved[IDS] = longArrayOf()
+        saved[MOVES] = longArrayOf()
         keepAsks(asks.filterNot { it.latest })
         unused = emptyList()
     }
@@ -251,6 +308,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         if (busy) return
         busy = true
         problem = null
+        notice = null
         viewModelScope.launch {
             try { block() } finally { busy = false }
         }
@@ -260,6 +318,8 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         const val LATEST = 3
         const val MONTH = "month"
         const val IDS = "ids"
+        const val MOVES = "moves"
+        const val TAB = "tab"
         const val TEXT = "text"
         const val ASKS = "asks"
     }

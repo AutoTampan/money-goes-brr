@@ -4,6 +4,9 @@ A personal Android app for money in and out. Type `coffee 15k` and it is recorde
 money is left, what was spent each month, and on what. The same box answers questions, such as
 `can i buy headphones 300k`. The eye button hides every amount.
 
+The Saving page holds goals. `add 100k to laptop` or `nabung 100rb` moves money from "your money" into a goal,
+and `take 50k from laptop` moves it back. The app only keeps count and never moves real money.
+
 ## Install or update
 
 1. Open the `money-goes-brr.apk` file on the phone and allow installs from that app when Android asks.
@@ -16,8 +19,8 @@ Simple lines work without it. For messier sentences, the app asks Google's Gemin
 1. In the app, open Settings and tap **Get a free key**. Sign in and create a key.
 2. Copy it, go back to the app, tap **Add** and paste it.
 
-To read a line, the app sends only that line, the category names and today's date. To give advice, it also
-sends the total and this month's figures by category, after asking once. It never sends the list of entries.
+To read a line, the app sends only that line, the names of the categories and saving goals, and today's date. To
+give advice, it also sends the total, this month's figures by category and the figures of each goal, after asking once. It never sends the list of entries.
 On the free plan, Google uses what it gets to improve its products. The key is stored encrypted on the phone.
 
 ## Backup
