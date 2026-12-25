@@ -1,7 +1,6 @@
 # Advice chat
 
-Status: asked for by Dika on 2026-12-25. Sending single entries to Google is waiting for Dika's answer; until then
-this is not released.
+Status: approved by Dika on 2026-12-25, including the look and sending single entries to Google.
 
 - **Why:** advice gets better when the AI can look through the whole account and remembers earlier talks.
 - **Page:** Advice, third in the bottom bar. One ongoing chat, newest message at the bottom. Questions typed on Home or
