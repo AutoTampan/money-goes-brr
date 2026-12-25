@@ -19,6 +19,7 @@ import androidx.room.Update
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.moneygoesbrr.model.Direction
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "categories")
@@ -42,19 +43,22 @@ data class EntryRow(
     @ColumnInfo(index = true) val categoryId: Long,
     @ColumnInfo(index = true) val date: LocalDate,
     val createdAt: Long,
+    @ColumnInfo(defaultValue = "0") val fromGoal: Long = 0,
 )
 
 /** The one row holds what the person had when they last set it. */
 @Entity(tableName = "money")
 data class MoneyRow(@PrimaryKey val id: Long, val amount: Long, val day: LocalDate, val setAt: Long)
 
-data class TotalRow(val categoryId: Long, val total: Long)
+data class TotalRow(val categoryId: Long, val total: Long, val fromGoals: Long)
 data class UsedCategory(val description: String, val categoryId: Long)
 
 /** Dates are stored as ISO text, which sorts in date order. */
 class Converters {
     @TypeConverter fun toText(date: LocalDate): String = date.toString()
     @TypeConverter fun toDate(text: String): LocalDate = LocalDate.parse(text)
+    @TypeConverter fun monthToText(month: YearMonth): String = month.toString()
+    @TypeConverter fun toMonth(text: String): YearMonth = YearMonth.parse(text)
 }
 
 @Dao
@@ -66,7 +70,7 @@ interface MoneyDao {
     suspend fun categoriesNow(): List<CategoryRow>
 
     @Query(
-        """SELECT categoryId, SUM(amount) AS total FROM entries
+        """SELECT categoryId, SUM(amount) AS total, SUM(fromGoal) AS fromGoals FROM entries
            WHERE date BETWEEN :from AND :to GROUP BY categoryId ORDER BY total DESC, categoryId""",
     )
     fun totals(from: LocalDate, to: LocalDate): Flow<List<TotalRow>>
@@ -96,11 +100,16 @@ interface MoneyDao {
     @Query("SELECT MIN(date) FROM entries")
     suspend fun firstDay(): LocalDate?
 
-    /** What is left now, or null when no total was set. Entries the total already counted are left out. */
+    /**
+     * What is left now, or null when no total was set. Entries and saving moves the total already
+     * counted are left out.
+     */
     @Query(
         """SELECT money.amount + COALESCE((
              SELECT SUM(CASE direction WHEN 'IN' THEN entries.amount ELSE -entries.amount END) FROM entries
              WHERE entries.createdAt > money.setAt AND entries.date >= money.day
+           ), 0) - COALESCE((
+             SELECT SUM(moves.amount) FROM moves WHERE moves.at > money.setAt AND moves.day >= money.day
            ), 0) FROM money""",
     )
     fun moneyLeft(): Flow<Long?>
@@ -136,12 +145,13 @@ interface MoneyDao {
 }
 
 @Database(
-    entities = [CategoryRow::class, EntryRow::class, MoneyRow::class], version = 2,
-    autoMigrations = [AutoMigration(1, 2)],
+    entities = [CategoryRow::class, EntryRow::class, MoneyRow::class, GoalRow::class, MoveRow::class], version = 3,
+    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun money(): MoneyDao
+    abstract fun goals(): GoalDao
 
     companion object {
         fun open(context: Context, name: String = "money.db"): AppDatabase =

@@ -47,11 +47,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.moneygoesbrr.AppGraph
+import app.moneygoesbrr.data.Closed
 import app.moneygoesbrr.data.ThemeChoice
 import app.moneygoesbrr.ui.entries.EntriesScreen
 import app.moneygoesbrr.ui.entries.EntriesViewModel
 import app.moneygoesbrr.ui.form.FormScreen
 import app.moneygoesbrr.ui.form.FormViewModel
+import app.moneygoesbrr.ui.goals.GoalFormScreen
+import app.moneygoesbrr.ui.goals.GoalFormViewModel
+import app.moneygoesbrr.ui.goals.GoalScreen
+import app.moneygoesbrr.ui.goals.GoalViewModel
 import app.moneygoesbrr.ui.intro.Intro
 import app.moneygoesbrr.ui.month.MonthScreen
 import app.moneygoesbrr.ui.month.MonthViewModel
@@ -69,6 +74,8 @@ sealed interface Route {
     @Serializable data object Month : Route
     @Serializable data class Entries(val month: String, val categoryId: Long = 0) : Route
     @Serializable data class Form(val entryId: Long = 0) : Route
+    @Serializable data class Goal(val id: Long) : Route
+    @Serializable data class GoalForm(val id: Long = 0) : Route
     @Serializable data object Settings : Route
 }
 
@@ -118,7 +125,7 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
             // Above the intro, so "Backup saved" is seen after a long visit to the file picker.
             SnackbarHost(
                 snackbar,
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 84.dp),
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 144.dp),
             ) {
                 Snackbar(
                     it, shape = RoundedCornerShape(20.dp), containerColor = palette.raised,
@@ -162,6 +169,21 @@ private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
         composable<Route.Form> { entry ->
             val id = entry.toRoute<Route.Form>().entryId
             FormScreen(viewModel { FormViewModel(graph, createSavedStateHandle(), id) }, nav::back, show)
+        }
+        // Ends on the Saving page, because a goal that was bought or deleted has no page anymore.
+        fun ended(text: String, closed: Closed) {
+            show(Message(text, "Undo") { graph.repo.reopen(closed) })
+            nav.popBackStack(Route.Month, inclusive = false)
+        }
+        composable<Route.Goal> { entry ->
+            val id = entry.toRoute<Route.Goal>().id
+            GoalScreen(viewModel { GoalViewModel(graph, id) }, nav::open, nav::back) { name, closed -> ended("Bought “$name”", closed) }
+        }
+        composable<Route.GoalForm> { entry ->
+            val id = entry.toRoute<Route.GoalForm>().id
+            GoalFormScreen(viewModel { GoalFormViewModel(graph, createSavedStateHandle(), id) }, nav::back) { name, closed ->
+                ended("Deleted “$name”", closed)
+            }
         }
         composable<Route.Settings> {
             SettingsScreen(viewModel { SettingsViewModel(graph) }, nav::back, show)

@@ -13,9 +13,11 @@ import app.moneygoesbrr.data.MoneyRepository
 import app.moneygoesbrr.model.Ask
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Direction
+import app.moneygoesbrr.model.SavingAsk
 import app.moneygoesbrr.record.RecordResult.AiFailed
 import app.moneygoesbrr.record.RecordResult.Done
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
@@ -32,7 +34,7 @@ class EntryRecorderTest {
     private var answer: () -> List<AiEntry> = { error("The AI should not be asked") }
     private var kind = LineKind.ENTRIES
     private val ai = object : AiReader {
-        override suspend fun read(line: String, categories: List<Category>, today: LocalDate): AiLine {
+        override suspend fun read(line: String, categories: List<Category>, goals: List<String>, today: LocalDate): AiLine {
             asked += line
             return AiLine(kind, answer())
         }
@@ -109,6 +111,60 @@ class EntryRecorderTest {
         answer = { listOf(AiEntry("coffee", 15_000, "OUT", "Food & drink", "2026-12-25")) }
         record("coffee 15k is it?")
         assertEquals(listOf("coffee" to 15_000L), saved())
+    }
+
+    private fun goal(name: String) = runBlocking { repo.saveGoal(0, name, 5_000_000, null) }
+    private fun goals() = runBlocking { repo.goals().first().associate { it.goal.name to it.saved } }
+
+    @Test fun savingLinesNeverNeedTheAi() {
+        goal("Laptop")
+        val done = record("coffee 15k, add 100k to laptop, nabung 20rb") as Done
+        assertEquals(1 to 2, done.savedIds.size to done.moveIds.size)
+        record("take 50k from laptop")
+        assertEquals(mapOf("Laptop" to 70_000L), goals())
+        assertEquals(listOf("coffee" to 15_000L), saved())
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test fun asksForTheAmountAndThenTheGoal() {
+        goal("Laptop"); val bali = goal("Bali")
+        val first = (record("add 100 to saving") as Done).asks.single()
+        assertEquals(SavingAsk(false), first.saving)
+        val second = (runBlocking { recorder.answer(first, 100_000) } as Done).asks.single()
+        assertEquals(SavingAsk(false, null, 100_000), second.saving)
+        assertEquals(1, (runBlocking { recorder.choose(second, bali) } as Done).moveIds.size)
+        assertEquals(mapOf("Laptop" to 0L, "Bali" to 100_000L), goals())
+    }
+
+    @Test fun savingWithoutAGoalSavesNothing() {
+        assertEquals(RecordResult.NoGoal, record("coffee 15k, nabung 100k"))
+        assertEquals(emptyList<Any>(), saved())
+    }
+
+    @Test fun takingOutTooMuchSavesNothing() {
+        goal("Laptop")
+        record("add 100k to laptop")
+        assertEquals(RecordResult.NotEnough("Laptop", 100_000), record("coffee 15k, take 60k from laptop, take 60k from laptop"))
+        assertEquals(emptyList<Any>(), saved())
+        assertEquals(mapOf("Laptop" to 100_000L), goals())
+    }
+
+    @Test fun theAiNeverPutsMoneyInAGoalTheLineDidNotName() {
+        goal("Laptop")
+        answer = { listOf(AiEntry("phone", 100_000, "SAVE", "", "2026-12-25")) }
+        val done = record("add 100k to phone") as Done
+        assertEquals(SavingAsk(false, null, 100_000), done.asks.single().saving)
+        assertEquals(mapOf("Laptop" to 0L), goals())
+    }
+
+    @Test fun aSavingQuestionIsNotSaved() {
+        goal("Laptop")
+        answer = { emptyList() }
+        kind = LineKind.QUESTION
+        listOf("can i add 100k to laptop", "am i on track for my laptop", "should i save 100k").forEach {
+            assertEquals(it, RecordResult.Question, record(it))
+        }
+        assertEquals(mapOf("Laptop" to 0L), goals())
     }
 
     @Test fun blankLineDoesNothing() =

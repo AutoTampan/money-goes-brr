@@ -1,8 +1,8 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3",
-  "file": "money-goes-brr-1.3.apk",
-  "size": 10606547,
-  "sha256": "aec793b033f61277d2595dbfefa2576a84b30c96515ec26c9d159a7ffe5c8347",
-  "notes": "New intro: MBG turns into MGB, and MGB is now the name under the icon."
+  "versionCode": 5,
+  "versionName": "1.4",
+  "file": "money-goes-brr-1.4.apk",
+  "size": 10704851,
+  "sha256": "457c8fa4768a65a5277ea07424aaf7160686e8876e1b637e88bf30422f884313",
+  "notes": "New Saving page: set goals, type \"add 100k to laptop\", and ask for saving advice."
 }

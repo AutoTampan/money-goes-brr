@@ -1,5 +1,6 @@
 package app.moneygoesbrr.ui.month
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -16,12 +17,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -75,6 +79,12 @@ import app.moneygoesbrr.text.groupThousands
 import app.moneygoesbrr.text.readAmount
 import app.moneygoesbrr.ui.Route
 import app.moneygoesbrr.ui.fullTitle
+import app.moneygoesbrr.ui.goals.BottomBar
+import app.moneygoesbrr.ui.goals.GoalAskCard
+import app.moneygoesbrr.ui.goals.Goals
+import app.moneygoesbrr.ui.goals.MovesCard
+import app.moneygoesbrr.ui.goals.NoticeCard
+import app.moneygoesbrr.ui.goals.SavedTotal
 import app.moneygoesbrr.ui.parts.Card
 import app.moneygoesbrr.ui.parts.EntryRow
 import app.moneygoesbrr.ui.parts.Heading
@@ -99,6 +109,7 @@ import kotlinx.coroutines.delay
 private val nothing = MonthSummary(0, 0, emptyList())
 private const val CHECK_UP = "How’s my month going?"
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
     val month by model.month.collectAsStateWithLifecycle()
@@ -110,16 +121,18 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
     val hidden by model.hidden.collectAsStateWithLifecycle()
     val update by model.updater.state.collectAsStateWithLifecycle()
     var settingMoney by rememberSaveable { mutableStateOf(false) }
-    val hasNews = recorded.entries.isNotEmpty() || model.asks.isNotEmpty() || model.unused.isNotEmpty()
+    val goals by model.goals.collectAsStateWithLifecycle()
+    val tab by model.tab.collectAsStateWithLifecycle()
+    val hasNews = !recorded.isEmpty || model.asks.isNotEmpty() || model.unused.isNotEmpty()
 
     LifecycleResumeEffect(Unit) {
         model.refreshToday()
         onPauseOrDispose { }
     }
     // After Add, put the keyboard away and show what was saved.
-    LaunchedEffect(recorded.entries.map { it.first.id }, model.asks) {
+    LaunchedEffect(recorded.entries.map { it.first.id }, recorded.moves.map { it.first.id }, model.asks) {
         // A new question takes the focus itself.
-        if (hasNews && model.asks.none { it.latest }) {
+        if (hasNews && model.asks.none { it.latest && it.needsAmount }) {
             focus.clearFocus()
             scroll.animateScrollTo(0)
         }
@@ -132,36 +145,52 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
         }
     }
 
+    LaunchedEffect(tab) { scroll.scrollTo(0) }
+    BackHandler(tab == Tab.SAVING) { model.show(Tab.HOME) }
+
     // Screen readers shouldn't reach the page behind a dialog.
     val dialog = settingMoney || model.needsConsent != null
     val behind = if (dialog) Modifier.clearAndSetSemantics { } else Modifier
     Column(behind.fillMaxSize().safeDrawingPadding().imePadding()) {
-        TopBar(hidden, model::toggleHidden) { open(Route.Settings) }
+        TopBar(tab, hidden, model::toggleHidden) { open(Route.Settings) }
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
-            val canSet = totals?.isCurrent == true
-            SpendingRing(
-                totals?.summary ?: nothing, totals?.money, if (canSet) ({ settingMoney = true }) else null,
-                Modifier.align(Alignment.CenterHorizontally),
-            )
-            MonthPicker(month, YearMonth.from(model.today), model::moveMonth)
-            val ready = (update as? UpdateState.Ready)?.takeIf { !it.closed }
-            Appearing(ready != null) { lastOf(ready)?.let { UpdateCard(it, model.updater) } }
+            if (tab == Tab.HOME) {
+                val canSet = totals?.isCurrent == true
+                SpendingRing(
+                    totals?.summary ?: nothing, totals?.money, if (canSet) ({ settingMoney = true }) else null,
+                    Modifier.align(Alignment.CenterHorizontally),
+                )
+                MonthPicker(month, YearMonth.from(model.today), model::moveMonth)
+                val ready = (update as? UpdateState.Ready)?.takeIf { !it.closed }
+                Appearing(ready != null) { lastOf(ready)?.let { UpdateCard(it, model.updater) } }
+            } else {
+                goals?.let { SavedTotal(it) }
+            }
             Appearing(model.unsure != null) { UnsureCard(model) }
             Appearing(model.advice != null) { AdviceCard(model) }
             Appearing(hasNews) { News(model, recorded, totals?.money, open) }
-            Appearing(alert != null) { AlertCard(alert, model::closeAlert) }
-            totals?.let {
-                if (it.latest.isNotEmpty()) Latest(it, open)
-                Categories(it, open) { model.ask(CHECK_UP) }
+            if (tab == Tab.HOME) {
+                Appearing(alert != null) { AlertCard(alert, model::closeAlert) }
+                totals?.let {
+                    if (it.latest.isNotEmpty()) Latest(it, open)
+                    Categories(it, open) { model.ask(CHECK_UP) }
+                }
+            } else {
+                goals?.let { Goals(it, model.today, open) }
             }
         }
-        InputArea(model, open)
+        InputArea(model, tab, goals?.firstOrNull()?.goal?.name, open)
+        // The keyboard needs the room.
+        if (!WindowInsets.isImeVisible) BottomBar(tab, model::show)
     }
-    if (settingMoney) MoneyDialog(totals?.money.takeIf { !hidden }, model::setTotal) { settingMoney = false }
+    if (settingMoney) {
+        MoneyDialog(totals?.money.takeIf { !hidden }, goals.orEmpty().sumOf { it.saved }, model::setTotal) { settingMoney = false }
+    }
     model.needsConsent?.let {
         QuestionDialog(
             "Before your first advice",
-            "To answer, the AI needs your question, your total, and this month’s spending by category and income. " +
+            "To answer, the AI needs your question, your total, this month’s spending by category and income, " +
+                "and your saving goals. " +
                 "It doesn’t get your list of entries. On the free plan, Google can use what it gets to improve " +
                 "its products.",
             "OK, ask", model::agree, model::refuse,
@@ -182,19 +211,21 @@ private fun Latest(totals: MonthTotals, open: (Route) -> Unit) = Box(Modifier.pa
 
 /** Grows into place and shrinks away. */
 @Composable
-private fun Appearing(visible: Boolean, content: @Composable () -> Unit) = AnimatedVisibility(
+internal fun Appearing(visible: Boolean, content: @Composable () -> Unit) = AnimatedVisibility(
     visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically(),
 ) { content() }
 
 @Composable
-private fun TopBar(hidden: Boolean, onHide: () -> Unit, onSettings: () -> Unit) = Row(
+private fun TopBar(tab: Tab, hidden: Boolean, onHide: () -> Unit, onSettings: () -> Unit) = Row(
     Modifier.fillMaxWidth().padding(start = 20.dp, top = 6.dp, end = 12.dp),
     Arrangement.SpaceBetween, Alignment.CenterVertically,
 ) {
     Text(
         buildAnnotatedString {
-            append("money goes ")
-            withStyle(SpanStyle(palette.accentText)) { append("brr") }
+            if (tab == Tab.SAVING) append("Saving") else {
+                append("money goes ")
+                withStyle(SpanStyle(palette.accentText)) { append("brr") }
+            }
         },
         Modifier.semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Medium,
     )
@@ -277,6 +308,7 @@ private fun News(model: MonthViewModel, recorded: Recorded, money: Long?, open: 
     Modifier.padding(horizontal = 16.dp, vertical = 4.dp).animateContentSize(), Arrangement.spacedBy(8.dp),
 ) {
     if (recorded.entries.isNotEmpty()) {
+        val saving = recorded.moves.isNotEmpty()
         Card(padding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 6.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 val count = recorded.entries.size
@@ -284,22 +316,25 @@ private fun News(model: MonthViewModel, recorded: Recorded, money: Long?, open: 
                     if (count == 1) "Saved 1 entry" else "Saved $count entries",
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                TextAction("Undo", { model.undo() })
+                // With saving moves too, their card has the one Undo for all of it.
+                if (!saving) TextAction("Undo", { model.undo() })
             }
             recorded.entries.forEach { (entry, category) ->
                 val note = if (entry.date == model.today) category.name
                     else "${category.name}, ${entry.date.fullTitle(model.today)}"
                 EntryRow(entry, category, { open(Route.Form(entry.id)) }, note = note, showEdit = true)
             }
-            if (money != null) {
+            if (money != null && !saving) {
                 MoneyText("You have ${formatRupiah(money)} left", Modifier.padding(top = 4.dp, bottom = 6.dp), palette.muted, 15.sp)
             }
         }
     }
-    val first = model.asks.find { it.latest }
+    if (recorded.moves.isNotEmpty()) MovesCard(recorded.moves, money, model::undo)
+    val first = model.asks.find { it.latest && it.needsAmount }
     model.asks.forEach { open ->
         key(open.id) {
-            AskCard(open.ask.text, model.busy, open == first, { model.skip(open) }) { model.answer(open, it) }
+            if (!open.needsAmount) GoalAskCard(model, open)
+            else AskCard(open.ask.text, model.busy, open == first, { model.skip(open) }) { model.answer(open, it) }
         }
     }
     if (model.unused.isNotEmpty()) {
@@ -346,13 +381,15 @@ private fun AskCard(
 }
 
 @Composable
-private fun InputArea(model: MonthViewModel, open: (Route) -> Unit) = Column(
-    Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 16.dp),
+private fun InputArea(model: MonthViewModel, tab: Tab, goal: String?, open: (Route) -> Unit) = Column(
+    Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
 ) {
     // Keeps the last problem while the note slides away.
     var shown by remember { mutableStateOf(AiProblem.UNREACHABLE) }
     LaunchedEffect(model.problem) { model.problem?.let { shown = it } }
     Appearing(model.problem != null) { AiNote(model.problem ?: shown, model.text.isNotBlank()) { open(Route.Settings) } }
+
+    Appearing(model.notice != null) { NoticeCard(model.notice) { open(Route.GoalForm()) } }
 
     // Lines read on the phone finish at once, so only a slower one gets this.
     var slow by remember { mutableStateOf(false) }
@@ -369,12 +406,14 @@ private fun InputArea(model: MonthViewModel, open: (Route) -> Unit) = Column(
         Modifier.fillMaxWidth().cardShadow(shape).background(palette.card, shape).padding(6.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
-        RoundButton(
-            Icons.Plus, "Fill in a form", { open(Route.Form()) }, size = 50.dp, background = palette.raised,
-        )
+        if (tab == Tab.HOME) {
+            RoundButton(Icons.Plus, "Fill in a form", { open(Route.Form()) }, size = 50.dp, background = palette.raised)
+        } else {
+            RoundButton(Icons.Plus, "Add a goal", { open(Route.GoalForm()) }, size = 50.dp, background = palette.raised)
+        }
         PlainField(
             model.text, model::type, "What did you spend or get?", Modifier.weight(1f).padding(horizontal = 6.dp),
-            "coffee 15k", LocalTextStyle.current.copy(fontSize = 17.sp), readOnly = model.busy,
+            if (tab == Tab.HOME) "coffee 15k" else "add 100k to ${goal?.lowercase() ?: "saving"}", LocalTextStyle.current.copy(fontSize = 17.sp), readOnly = model.busy,
             keyboard = KeyboardOptions(imeAction = ImeAction.Send), onDone = model::add,
         )
         AddButton(model.busy, model.text.isNotBlank(), model::add)

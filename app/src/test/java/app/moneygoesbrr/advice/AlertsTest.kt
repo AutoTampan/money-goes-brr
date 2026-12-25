@@ -39,6 +39,14 @@ class AlertsTest {
         assertNull(kind(month(50, 50), null, 9))
     }
 
+    @Test fun savingsAndWhatTheyPaidForDoNotCount() {
+        val bought = MonthSummary(150, 0, listOf(
+            CategoryTotal(testCategories[0], 100, fromGoals = 100), CategoryTotal(testCategories[1], 50)), movedToGoals = 30)
+        assertEquals(0.5, bought.share(20)!!, 0.001)
+        assertNull(kind(bought, 20))
+        assertEquals("Transport", alertFor(bought, 20, 5, emptySet())!!.category!!.category.name)
+    }
+
     @Test fun closing() {
         val month = month(60, 40)
         assertNull(kind(month, 24, 4, OVER_80))

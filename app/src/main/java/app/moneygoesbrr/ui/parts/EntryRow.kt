@@ -28,7 +28,7 @@ fun EntryRow(
     category: Category,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    note: String = category.name,
+    note: String = if (entry.fromGoal > 0) "${category.name}, from savings" else category.name,
     showEdit: Boolean = false,
 ) = Pressable(onClick, modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
     Row(

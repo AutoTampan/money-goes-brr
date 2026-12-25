@@ -5,7 +5,14 @@ import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
-/** One entry as the AI describes it. Nothing in it is trusted until [checkAnswer]. */
+/** The [AiEntry.direction] of money that goes into a saving goal, or comes out of it. */
+const val AI_SAVE = "SAVE"
+const val AI_TAKE = "TAKE"
+
+/**
+ * One entry as the AI describes it. Nothing in it is trusted until [checkAnswer]. For [AI_SAVE] and
+ * [AI_TAKE], the category is the name of a goal.
+ */
 @Serializable
 data class AiEntry(
     val description: String,
@@ -26,7 +33,7 @@ class AiException(val problem: AiProblem, cause: Throwable? = null) : Exception(
 
 interface AiReader {
     /** Throws [AiException] when there is no usable answer. */
-    suspend fun read(line: String, categories: List<Category>, today: LocalDate): AiLine
+    suspend fun read(line: String, categories: List<Category>, goals: List<String>, today: LocalDate): AiLine
 
     /** Answers a money question from [facts] only. Throws [AiException] when there is no usable answer. */
     suspend fun advise(question: String, facts: JsonObject): String

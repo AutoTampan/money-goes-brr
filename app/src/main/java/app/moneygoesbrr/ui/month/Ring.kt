@@ -32,7 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.moneygoesbrr.advice.percent
-import app.moneygoesbrr.advice.spentShare
+import app.moneygoesbrr.advice.share
 import app.moneygoesbrr.model.MonthSummary
 import app.moneygoesbrr.text.formatRupiah
 import app.moneygoesbrr.ui.parts.MoneyText
@@ -137,7 +137,7 @@ fun SpendingRing(
                         big(formatRupiah(shown.money), "money")
                         MoneyText("-${formatRupiah(shown.spent)} spent", fontSize = 15.sp)
                         received()
-                        spentShare(summary.spent, money)?.let {
+                        summary.share(money)?.let {
                             Text(
                                 "${percent(it)} spent",
                                 Modifier.padding(top = 6.dp).background(palette.raised, CircleShape)
