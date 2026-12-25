@@ -24,6 +24,8 @@ import kotlinx.coroutines.withContext
 
 class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     val today: LocalDate get() = graph.today()
+    val updater = graph.updater
+    val version = graph.version
     val theme = graph.theme.choice
     val categories = graph.repo.categories().stateIn(viewModelScope, WhileSubscribed(5_000), emptyList())
 

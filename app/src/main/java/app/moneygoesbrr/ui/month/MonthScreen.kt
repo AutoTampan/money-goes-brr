@@ -101,6 +101,8 @@ import app.moneygoesbrr.ui.parts.color
 import app.moneygoesbrr.ui.theme.Red
 import app.moneygoesbrr.ui.theme.palette
 import app.moneygoesbrr.ui.title
+import app.moneygoesbrr.ui.update.UpdateCard
+import app.moneygoesbrr.update.UpdateState
 import java.time.YearMonth
 import kotlinx.coroutines.delay
 
@@ -117,6 +119,7 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
     val focus = LocalFocusManager.current
     val alert by model.alert.collectAsStateWithLifecycle()
     val hidden by model.hidden.collectAsStateWithLifecycle()
+    val update by model.updater.state.collectAsStateWithLifecycle()
     var settingMoney by rememberSaveable { mutableStateOf(false) }
     val goals by model.goals.collectAsStateWithLifecycle()
     val tab by model.tab.collectAsStateWithLifecycle()
@@ -158,6 +161,8 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
                     Modifier.align(Alignment.CenterHorizontally),
                 )
                 MonthPicker(month, YearMonth.from(model.today), model::moveMonth)
+                val ready = (update as? UpdateState.Ready)?.takeIf { !it.closed }
+                Appearing(ready != null) { lastOf(ready)?.let { UpdateCard(it, model.updater) } }
             } else {
                 goals?.let { SavedTotal(it) }
             }

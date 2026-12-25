@@ -20,7 +20,9 @@ import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.Cipher
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.ui.AppRoot
+import app.moneygoesbrr.update.FakeUpdates
 import java.time.LocalDate
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 
@@ -59,12 +61,15 @@ val TODAY: LocalDate = LocalDate.of(2026, 12, 25)
 class TestApp(private val compose: ComposeContentTestRule) {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     val ai = FakeAi()
+    val updates = FakeUpdates(context.cacheDir, MainScope())
     val graph = AppGraph(
         db = AppDatabase.inMemory(context),
         prefs = context.getSharedPreferences("ui-test", Context.MODE_PRIVATE),
         cipher = FakeCipher,
         ai = { ai },
         today = { TODAY },
+        updater = updates.updater,
+        version = "1.2",
     )
     val entries get() = runBlocking { graph.repo.snapshot().entries }
 

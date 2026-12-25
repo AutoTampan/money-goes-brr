@@ -91,7 +91,8 @@ class EntriesAndFormTest {
         app.waitForText("Edit entry")
         setAmount("20k")
         compose.onNodeWithText("Save").performClick()
-        app.waitForText("Rp20.000")
+        // With the minus, it's the list. Without, it's the form's own preview.
+        app.waitForText("-Rp20.000")
         assertEquals(20_000, app.entries.single().amount)
     }
 

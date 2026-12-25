@@ -9,8 +9,17 @@ and `take 50k from laptop` moves it back. The app only keeps count and never mov
 
 ## Install or update
 
-1. Open the `money-goes-brr.apk` file on the phone and allow installs from that app when Android asks.
-2. To update, open the newer file. The records stay. Don't uninstall first, because that deletes them.
+To install it the first time:
+
+1. On an Android phone (Android 8 or newer), open the [updates](updates) folder, tap the newest `.apk` file and download it.
+2. Open the file and allow installs from that app when Android asks.
+
+After that, the app says when a new version is out. Tap **Update**. The first time, Android asks for permission to
+install from money goes brr. Android may also ask you to confirm an update. Settings has **Check for updates** too.
+Version 1.1 and older can't do this, so install 1.2 over them by hand once.
+
+The records stay. Don't uninstall first, because that deletes them. To check for updates, the app only reads a file
+from this repository. It sends nothing about you or your money.
 
 ## Gemini key
 
@@ -33,9 +42,14 @@ everything on the phone with the file. Files from 1.0 have no total, so set it a
     ./gradlew testDebugUnitTest lintDebug assembleDebug
 
 A release needs the signing key, which is kept outside this repository. Set `SIGNING_KEYSTORE` (path to
-the file), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`, raise `versionCode`
-in `app/build.gradle.kts`, then run `./gradlew assembleRelease`.
+the file), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`, raise `versionCode` and
+`versionName` in `app/build.gradle.kts`, then run:
 
+    tools/publish_update.sh "What is new, in one short sentence."
+
+It builds and checks the app and puts it in `updates`. Phones get the update once that folder is merged to `main`.
+
+- Installed apps read `updates/latest.json` on `main`. Don't move or rename the folder, the branch or the repository.
 - Never change `applicationId` or the signing key: Android would refuse the update.
 - After changing a database table, raise the database version and add a migration.
 - `tools/make_icon.py` draws the app icon. The approved screens are in `docs/screens`.
