@@ -395,7 +395,7 @@ private fun AskCard(
 private fun InputArea(model: MonthViewModel, tab: Tab, goal: String?, open: (Route) -> Unit) = Column(
     Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
 ) {
-    AiProblemNote(model.problem, model.text.isNotBlank()) { open(Route.Settings) }
+    AiProblemNote(model.problem, model.text.isNotBlank()) { open(Route.GeminiKey) }
 
     Appearing(model.notice != null) { NoticeCard(model.notice) { open(Route.GoalForm()) } }
 

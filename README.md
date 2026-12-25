@@ -12,7 +12,7 @@ The Saving page holds goals. `add 100k to laptop` or `nabung 100rb` moves money 
 and `take 50k from laptop` moves it back. The app only keeps count and never moves real money.
 
 The home screen widget shows the ring, how much of the money is spent this month and the largest categories. It
-never shows amounts. To place it, open Settings and tap **Add widget**, or pick it from the phone's widget list. Make
+never shows amounts. To place it, open Settings and tap **Add home screen widget**, or pick it from the phone's widget list. Make
 it narrower to keep only the ring.
 
 The Advice page is one ongoing chat with the AI. It looks up spending, income and goals to answer questions such as
@@ -26,7 +26,7 @@ To install it the first time:
 2. Open the file and allow installs from that app when Android asks.
 
 After that, the app says when a new version is out. Tap **Update**. The first time, Android asks for permission to
-install from money goes brr. Android may also ask you to confirm an update. Settings has **Check for updates** too.
+install from money goes brr. Android may also ask you to confirm an update. Settings has **Check** next to the app version too.
 Version 1.1 and older can't do this, so install 1.2 over them by hand once.
 
 The records stay. Don't uninstall first, because that deletes them. To check for updates, the app only reads a file
@@ -36,7 +36,7 @@ from this repository. It sends nothing about you or your money.
 
 Simple lines work without it. For messier sentences, the app asks Google's Gemini:
 
-1. In the app, open Settings and tap **Get a free key**. Sign in and create a key.
+1. In the app, open Settings, then **Gemini key**, and tap **Get a free key**. Sign in and create a key.
 2. Copy it, go back to the app, tap **Add** and paste it.
 
 To read a line, the app sends only that line, the names of the categories and saving goals, and today's date. For
@@ -46,10 +46,10 @@ On the free plan, Google uses what it gets to improve its products. The key is s
 
 ## Backup
 
-Settings, then **Save backup**. Choose Google Drive to keep the file off the phone. **Restore** replaces
+Settings, **Backup and reset**, then **Save backup**. Choose Google Drive to keep the file off the phone. **Restore** replaces
 everything on the phone with the file. Files without a typed total, such as those from 1.0, count it from the entries. The Gemini key is not in the backup.
 
-Settings, then **Delete all records** empties the app: entries, the total, the saving goals, the repeating money
+Settings, **Backup and reset**, then **Delete all records** empties the app: entries, the total, the saving goals, the repeating money
 and the advice chat. It asks first and
 can't be undone. Categories, the theme and the Gemini key stay.
 

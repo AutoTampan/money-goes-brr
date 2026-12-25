@@ -32,8 +32,17 @@ class SettingsScreenTest {
         app.start()
         compose.onNodeWithContentDescription("Settings").performClick()
         app.waitForText("Theme")
-        app.waitForText("Fun")
     }
+
+    private fun openPage(row: String, ready: String) {
+        openSettings()
+        tap(row)
+        app.waitForText(ready)
+    }
+
+    private fun openCategories() = openPage("Categories", "Fun")
+    private fun openKey() = openPage("Gemini key", "Add key")
+    private fun openRecords() = openPage("Backup and reset", "Delete all records")
 
     private fun tap(text: String) {
         val node = compose.onNodeWithText(text)
@@ -52,11 +61,11 @@ class SettingsScreenTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         shadowOf(AppWidgetManager.getInstance(context)).setRequestPinAppWidgetSupported(true)
         openSettings()
-        compose.onNodeWithText("Add widget").performScrollTo().assertHasClickAction()
+        compose.onNodeWithText("Add home screen widget").performScrollTo().assertHasClickAction()
     }
 
     @Test fun renamesACategory() {
-        openSettings()
+        openCategories()
         tap("Fun")
         app.field("Name").performTextReplacement("bills")
         tap("Save")
@@ -68,7 +77,7 @@ class SettingsScreenTest {
     }
 
     @Test fun deletesACategoryAfterAsking() {
-        openSettings()
+        openCategories()
         tap("Fun")
         tap("Delete")
         app.waitForText("Its entries will move to Other.")
@@ -77,31 +86,43 @@ class SettingsScreenTest {
     }
 
     @Test fun otherCannotBeOpened() {
-        openSettings()
+        openCategories()
         compose.onAllNodesWithText("Other").onFirst().assertHasNoClickAction()
     }
 
     @Test fun addsACategory() {
-        openSettings()
-        compose.onNodeWithContentDescription("Add category").performScrollTo().performClick()
+        openCategories()
+        tap("Add category")
         app.field("Name").performTextInput("Pets")
         tap("Save")
         app.waitForText("Pets")
     }
 
     @Test fun savesTheKeyWithoutShowingIt() {
-        openSettings()
-        tap("Add")
+        openKey()
+        tap("Add key")
         app.field("Gemini key").performTextInput("my-secret")
         tap("Save")
         app.waitForText("Key saved.", substring = true)
         assertEquals("my-secret", runBlocking { app.graph.keys.key() })
         compose.onNodeWithText("my-secret", substring = true).assertDoesNotExist()
-        tap("Change")
+        tap("Change key")
         compose.onNodeWithText("Save").assertIsNotEnabled()
         tap("Remove")
-        app.waitForText("Add")
+        app.waitForText("Add key")
         assertEquals(null, runBlocking { app.graph.keys.key() })
+    }
+
+    @Test fun theListSaysHowThingsAreSet() {
+        openPage("Gemini key", "Add key")
+        tap("Add key")
+        app.field("Gemini key").performTextInput("my-secret")
+        tap("Save")
+        app.waitForText("Change key")
+        compose.onNodeWithContentDescription("Back").performClick()
+        app.waitForText("Saved")
+        app.waitForText("9") // Categories.
+        compose.onNodeWithText("None").assertExists() // Repeating money.
     }
 
     @Test fun restoreAsksFirst() {
@@ -126,7 +147,7 @@ class SettingsScreenTest {
             app.graph.keys.setKey("my-secret")
             app.graph.choices.closeAlert(AlertKind.OVER_HALF, YearMonth.from(TODAY))
         }
-        openSettings()
+        openRecords()
         tap("Delete all records")
         app.waitForText("This deletes 2 entries and 1 saving goal", substring = true)
         tap("Cancel")
@@ -152,10 +173,14 @@ class SettingsScreenTest {
         app.waitForText("How much was “parking”?")
         compose.onNodeWithContentDescription("Settings").performClick()
         app.waitForText("Theme")
+        tap("Backup and reset")
+        app.waitForText("Delete all records")
         tap("Delete all records")
         app.waitForText("Delete all")
         tap("Delete all")
         app.waitForText("All records deleted")
+        compose.onNodeWithContentDescription("Back").performClick()
+        app.waitForText("Theme")
         compose.onNodeWithContentDescription("Back").performClick()
         app.waitForSpent("Rp0")
         app.waitUntilGone("How much was “parking”?")
@@ -163,7 +188,7 @@ class SettingsScreenTest {
     }
 
     @Test fun resetWithNothingToDelete() {
-        openSettings()
+        openRecords()
         tap("Delete all records")
         app.waitForText("There is nothing to delete")
         compose.onNodeWithText("Delete all").assertDoesNotExist()

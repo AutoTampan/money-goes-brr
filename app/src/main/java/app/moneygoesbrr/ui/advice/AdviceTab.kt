@@ -118,7 +118,7 @@ private fun Bubble(text: String, mine: Boolean, modifier: Modifier = Modifier) =
 
 @Composable
 fun AdviceInput(model: AdviceViewModel, open: (Route) -> Unit) = Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-    AiProblemNote(model.problem, model.text.isNotBlank()) { open(Route.Settings) }
+    AiProblemNote(model.problem, model.text.isNotBlank()) { open(Route.GeminiKey) }
     val shape = RoundedCornerShape(32.dp)
     Row(
         Modifier.fillMaxWidth().cardShadow(shape).background(palette.card, shape).padding(6.dp),

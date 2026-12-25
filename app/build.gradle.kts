@@ -19,7 +19,7 @@ android {
         applicationId = "app.moneygoesbrr"
         minSdk = 26
         targetSdk = 37
-        versionCode = 9
+        versionCode = 10
         versionName = "1.7"
     }
 

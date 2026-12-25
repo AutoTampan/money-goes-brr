@@ -61,7 +61,7 @@ class UpdateCardsTest {
         openSettings()
         app.waitForText("You have 1.2. That’s the newest.")
         app.updates.online = false
-        tap("Check for updates")
+        tap("Check")
         app.waitForText("You have 1.2. Couldn’t check for a newer one.")
     }
 }

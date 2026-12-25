@@ -53,13 +53,13 @@ class MonthScreenTest {
         assertEquals(0, app.entries.size)
     }
 
-    @Test fun missingKeyLeadsToSettings() {
+    @Test fun missingKeyLeadsToTheKeyPage() {
         app.ai.answer = { throw AiException(AiProblem.NO_KEY) }
         app.start()
         app.add("zorp 10k")
         app.waitForText("No Gemini key yet. Your text is still here.")
         compose.onNodeWithText("Add key").performClick()
-        app.waitForText("Theme")
+        app.waitForText("Get a free key")
     }
 
     @Test fun addTwiceSavesOnce() {

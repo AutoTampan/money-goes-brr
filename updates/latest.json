@@ -1,8 +1,8 @@
 {
-  "versionCode": 9,
+  "versionCode": 10,
   "versionName": "1.7",
   "file": "money-goes-brr-1.7.apk",
-  "size": 10834475,
-  "sha256": "e045c1b06951154e707ec0d5df194ca0ae8d8feb6d96c337c5eca344b97f45c0",
-  "notes": "New: an Advice page that knows your account, money that repeats every month, and a home screen widget."
+  "size": 10850859,
+  "sha256": "9284e62c87c7344548697d05026b82387480c87bc839cefbadfa18f40706e56a",
+  "notes": "New: an Advice page that knows your account, money that repeats every month, a home screen widget and tidier settings."
 }

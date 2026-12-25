@@ -36,6 +36,9 @@ object Icons {
     val Heart = icon("M12 20s-7-4.500-7-10a4 4 0 0 1 7-2.500A4 4 0 0 1 19 10c0 5.500-7 10-7 10z")
     val Ticket = icon("M4 8h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM14 8v10")
     val Dots = icon("M6 12h.01M12 12h.01M18 12h.01")
+    val Repeat = icon("M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4")
+    val Key = icon("M4 15.500a4 4 0 1 0 8 0a4 4 0 1 0-8 0M11 12.500L19 4.500M15.500 8l3 3")
+    val Widget = icon("M4 4h7v7H4zM15 4h5v7h-5zM4 15h7v5H4zM15 15h5v5h-5z")
     val Received = icon("M12 4v13M6 11l6 6 6-6M5 20h14")
     val Tag = icon("M4 4h8l8 8-8 8-8-8zM8 8h.01")
 
