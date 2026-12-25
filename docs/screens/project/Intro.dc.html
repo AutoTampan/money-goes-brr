@@ -17,14 +17,22 @@ a{color:#F5F6F7}a:hover{color:#A6ACB2}
 @keyframes armL{from{transform:rotate(-50deg)}to{transform:rotate(18deg)}}
 @keyframes armR{from{transform:rotate(-50deg)}to{transform:rotate(18deg)}}
 @keyframes rise{from{transform:translateY(36px);opacity:0}}
+@keyframes letter{0%{transform:scale(0.3);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes bX{from{transform:translateX(-0.818em)}}
+@keyframes gX{from{transform:translateX(0.671em)}}
+@keyframes hop{50%{transform:translateY(-0.72em) rotate(14deg)}}
+@keyframes duck{50%{transform:translateY(0.5em) rotate(-10deg)}}
+@keyframes appear{from{transform:scale(0)}}
+@keyframes land{30%{transform:scale(1.12,0.86)}65%{transform:scale(0.95,1.07)}}
+@keyframes down{from{transform:translateY(-190px)}}
 @keyframes brr{from{transform:translateX(-3px) rotate(-2deg)}to{transform:translateX(3px) rotate(2deg)}}
 @media (prefers-reduced-motion: reduce){.m{animation:none!important}}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; background: linear-gradient(180deg, #24282B, #1D2023); color: #F5F6F7; font-family: Outfit, system-ui, sans-serif; font-size: 16px; line-height: 1.35; display: flex; flex-direction: column; overflow: hidden">
-<sc-if value="{{ intro }}" hint-placeholder-val="{{ true }}"><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 60px"><svg role="img" aria-label="A banknote character doing the 6 7 gesture, palms up, one hand high and one low" width="386" height="269" viewBox="-30 0 460 320" fill="none" stroke="#15171A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+<sc-if value="{{ intro }}" hint-placeholder-val="{{ true }}"><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 40px"><div class="m" style="animation: appear 0.45s cubic-bezier(0.2,1.5,0.4,1) 1.35s backwards; transform-origin: 50% 90%"><svg role="img" aria-label="A banknote character doing the 6 7 gesture, palms up, one hand high and one low" width="386" height="269" viewBox="-30 0 460 320" fill="none" stroke="#15171A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
 <ellipse cx="200" cy="302" rx="74" ry="7" fill="#000000" stroke="none" opacity="0.18"></ellipse>
-<g class="m" style="transform-origin: 200px 296px; animation: pop 0.5s cubic-bezier(0.2,1.5,0.4,1) both">
+<g>
 <path d="M172 214c-2 24-4 42-2 66M230 214c2 24 4 42 2 66" stroke="#F5F6F7" stroke-width="8"></path>
 <path d="M174 274c-18-2-34 6-36 22h42c4-8 2-18-6-22zM228 274c18-2 34 6 36 22h-42c-4-8-2-18 6-22z" fill="#FFFFFF"></path>
 <g class="m" style="transform-origin: 200px 260px; animation: sway 0.5s ease-in-out infinite alternate">
@@ -36,7 +44,7 @@ a{color:#F5F6F7}a:hover{color:#A6ACB2}
 <g fill="#FFFFFF" stroke="none" font-family="Outfit, system-ui, sans-serif" font-weight="600" font-size="24"><text x="108" y="130">Rp</text><text x="264" y="194">Rp</text></g>
 <path d="M170 134l22 5M230 134l-22 5" stroke-width="5"></path><path d="M172 148h18M210 148h18" stroke-width="5"></path><circle cx="183" cy="152" r="4" fill="#15171A" stroke="none"></circle><circle cx="221" cy="152" r="4" fill="#15171A" stroke="none"></circle>
 <path d="M180 171c10 12 30 12 42-3" stroke-width="5"></path>
-</g></g></svg><h1 style="margin: 26px 0 0; font-size: 42px; line-height: 1.1; font-weight: 500; display: flex; gap: 11px"><span class="m" style="display: inline-block; animation: rise 0.35s ease-out 0.35s backwards">money</span><span class="m" style="display: inline-block; animation: rise 0.35s ease-out 0.5s backwards">goes</span><span class="m" style="display: inline-block; animation: rise 0.35s ease-out 0.65s backwards"><span class="m" style="display: inline-block; color: #FF7069; animation: brr 0.08s linear infinite alternate">brr</span></span></h1></div></sc-if><sc-if value="{{ month }}" hint-placeholder-val="{{ false }}"><dc-import name="Main" hint-size="390px,844px"></dc-import></sc-if>
+</g></g></svg></div><div class="m" style="margin-top: 14px; animation: down 0.4s cubic-bezier(0.5,0,0.3,1) 1.25s backwards"><div class="m" aria-label="MGB" style="font-size: 100px; line-height: 1; font-weight: 600; display: flex; gap: 0.04em; animation: land 0.3s ease-out 1.15s"><span style="display: inline-block"><span style="display: inline-block"><span class="m" style="display: inline-block; animation: letter 0.3s ease-out 0.02s backwards"><span style="color: #F5F6F7">M</span></span></span></span><span class="m" style="display: inline-block; animation: gX 0.55s cubic-bezier(0.5,0,0.3,1) 0.65s backwards"><span class="m" style="display: inline-block; animation: duck 0.55s ease-in-out 0.65s"><span class="m" style="display: inline-block; animation: letter 0.3s ease-out 0.18s backwards"><span style="color: #F5F6F7">G</span></span></span></span><span class="m" style="display: inline-block; animation: bX 0.55s cubic-bezier(0.5,0,0.3,1) 0.65s backwards"><span class="m" style="display: inline-block; animation: hop 0.55s ease-in-out 0.65s"><span class="m" style="display: inline-block; animation: letter 0.3s ease-out 0.1s backwards"><span style="color: #FF7069">B</span></span></span></span></div></div><h1 style="margin: 10px 0 0; font-size: 30px; line-height: 1.1; font-weight: 500; display: flex; gap: 8px"><span class="m" style="display: inline-block; animation: rise 0.35s ease-out 1.5s backwards">money</span><span class="m" style="display: inline-block; animation: rise 0.35s ease-out 1.6s backwards">goes</span><span class="m" style="display: inline-block; animation: rise 0.35s ease-out 1.7s backwards"><span class="m" style="display: inline-block; color: #FF7069; animation: brr 0.08s linear infinite alternate">brr</span></span></h1></div></sc-if><sc-if value="{{ month }}" hint-placeholder-val="{{ false }}"><dc-import name="Main" hint-size="390px,844px"></dc-import></sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
@@ -45,7 +53,7 @@ state = { month: false };
 componentDidMount() {
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 const next = () => {
-this.timer = setTimeout(() => { this.setState({ month: !this.state.month }); next(); }, this.state.month ? 2500 : 2600);
+this.timer = setTimeout(() => { this.setState({ month: !this.state.month }); next(); }, this.state.month ? 2500 : 2900);
 };
 next();
 }

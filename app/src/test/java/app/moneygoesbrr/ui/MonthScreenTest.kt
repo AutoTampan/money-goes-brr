@@ -130,9 +130,9 @@ class MonthScreenTest {
     @Test fun introPlaysThenGoesAway() {
         compose.mainClock.autoAdvance = false
         app.start(intro = true)
-        compose.mainClock.advanceTimeBy(1_500)
-        compose.onNodeWithTag("intro").assertExists()
         compose.mainClock.advanceTimeBy(2_500)
+        compose.onNodeWithTag("intro").assertExists()
+        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithTag("intro").assertDoesNotExist()
     }
 
