@@ -4,11 +4,15 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,10 +28,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.moneygoesbrr.advice.percent
+import app.moneygoesbrr.advice.spentShare
 import app.moneygoesbrr.model.MonthSummary
 import app.moneygoesbrr.text.formatRupiah
+import app.moneygoesbrr.ui.parts.MoneyText
+import app.moneygoesbrr.ui.parts.Pressable
+import app.moneygoesbrr.ui.parts.TextAction
 import app.moneygoesbrr.ui.parts.color
 import app.moneygoesbrr.ui.theme.palette
 import kotlin.math.PI
@@ -35,10 +45,10 @@ import kotlin.math.PI
 /** [share] is the part of the ring, and [presence] is 0 while a category comes or goes. */
 private data class Slice(val color: Color, val share: Float, val presence: Float)
 
-private data class Shown(val spent: Long, val received: Long, val slices: Map<Long, Slice>)
+private data class Shown(val spent: Long, val received: Long, val money: Long, val slices: Map<Long, Slice>)
 
-private fun MonthSummary.shown() = Shown(
-    spent, received,
+private fun MonthSummary.shown(money: Long?) = Shown(
+    spent, received, money ?: 0,
     spending.associate { it.category.id to Slice(it.category.color, it.total.toFloat() / spent, 1f) },
 )
 
@@ -56,14 +66,19 @@ private fun between(from: Shown, to: Shown, part: Float): Shown {
             mix(old?.presence ?: 0f, new?.presence ?: 0f),
         )
     }
-    return Shown(mix(from.spent, to.spent), mix(from.received, to.received), slices)
+    return Shown(mix(from.spent, to.spent), mix(from.received, to.received), mix(from.money, to.money), slices)
 }
 
-/** The month's spending as a ring. Changes flow into it instead of jumping. */
+/**
+ * The month's spending as a ring. Changes flow into it instead of jumping. With [money], what is left
+ * is the big number. [onSetMoney] is null for a month where the total can't be set.
+ */
 @Composable
-fun SpendingRing(summary: MonthSummary, modifier: Modifier = Modifier) {
-    val target = remember(summary) { summary.shown() }
-    var from by remember { mutableStateOf(Shown(0, 0, emptyMap())) }
+fun SpendingRing(
+    summary: MonthSummary, money: Long?, onSetMoney: (() -> Unit)?, modifier: Modifier = Modifier,
+) {
+    val target = remember(summary, money) { summary.shown(money) }
+    var from by remember { mutableStateOf(Shown(0, 0, 0, emptyMap())) }
     var to by remember { mutableStateOf(from) }
     val part = remember { Animatable(1f) }
     LaunchedEffect(target) {
@@ -99,10 +114,40 @@ fun SpendingRing(summary: MonthSummary, modifier: Modifier = Modifier) {
         }
         val shown = between(from, to, part.value)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text("Spent this month", color = palette.muted, fontSize = 15.sp)
-            val amount = formatRupiah(shown.spent)
-            Text(amount, Modifier.testTag("spent"), fontSize = if (amount.length > 13) 26.sp else 33.sp, maxLines = 1)
-            Text("+${formatRupiah(shown.received)} in", color = palette.good, fontSize = 15.sp)
+            @Composable fun big(amount: String, tag: String) = MoneyText(
+                amount, Modifier.testTag(tag), fontSize = if (amount.length > 13) 26.sp else 33.sp, maxLines = 1,
+            )
+            @Composable fun received() =
+                MoneyText("+${formatRupiah(shown.received)} in", color = palette.good, fontSize = 15.sp)
+            if (money == null) {
+                Text("Spent this month", color = palette.muted, fontSize = 15.sp)
+                big(formatRupiah(shown.spent), "spent")
+                received()
+                onSetMoney?.let { TextAction("Set your money", it) }
+            } else {
+                Pressable(
+                    onSetMoney ?: {}, enabled = onSetMoney != null, shape = RoundedCornerShape(24.dp),
+                    clickLabel = "Change your money",
+                ) {
+                    Column(
+                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("Your money", color = palette.muted, fontSize = 15.sp)
+                        big(formatRupiah(shown.money), "money")
+                        MoneyText("-${formatRupiah(shown.spent)} spent", fontSize = 15.sp)
+                        received()
+                        spentShare(summary.spent, money)?.let {
+                            Text(
+                                "${percent(it)} spent",
+                                Modifier.padding(top = 6.dp).background(palette.raised, CircleShape)
+                                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                                fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

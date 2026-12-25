@@ -31,8 +31,9 @@ class EntriesAndFormTest {
     @Test fun categoryOpensAFilteredList() {
         app.record("coffee 15k, parking 5k")
         app.start()
-        app.waitForText("Transport")
-        compose.onNodeWithText("Transport").performScrollTo().performClick()
+        app.waitForText("Spending categories")
+        // The first one is the latest entry's category, and the tile is below it.
+        compose.onAllNodesWithText("Transport").onLast().performScrollTo().performClick()
         app.waitForText("parking")
         compose.onNodeWithText("coffee").assertDoesNotExist()
         compose.onNodeWithText("All").performClick()

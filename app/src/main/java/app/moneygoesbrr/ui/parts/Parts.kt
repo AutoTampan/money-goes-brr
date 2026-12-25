@@ -70,6 +70,7 @@ fun Pressable(
     shape: Shape = CircleShape,
     description: String? = null,
     selected: Boolean? = null,
+    clickLabel: String? = null,
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -86,7 +87,7 @@ fun Pressable(
             .graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
             .clip(shape)
             .background(color)
-            .clickable(touches, ripple(), enabled, role = if (selected == null) Role.Button else Role.Tab, onClick = onClick)
+            .clickable(touches, ripple(), enabled, clickLabel, role = if (selected == null) Role.Button else Role.Tab, onClick = onClick)
             .semantics {
                 description?.let { contentDescription = it }
                 selected?.let { this.selected = it }

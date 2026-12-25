@@ -41,8 +41,8 @@ fun EntryRow(
             Text(note, color = palette.muted, fontSize = 14.sp)
         }
         val received = entry.direction == Direction.IN
-        Text(
-            (if (received) "+" else "") + formatRupiah(entry.amount),
+        MoneyText(
+            (if (received) "+" else "-") + formatRupiah(entry.amount),
             color = if (received) palette.good else palette.ink, fontWeight = FontWeight.Medium,
         )
         if (showEdit) Text("Edit", color = palette.accentText, fontWeight = FontWeight.Medium)

@@ -51,6 +51,7 @@ import app.moneygoesbrr.ui.parts.LineIcon
 import app.moneygoesbrr.ui.parts.PageTitle
 import app.moneygoesbrr.ui.parts.PillButton
 import app.moneygoesbrr.ui.parts.Pressable
+import app.moneygoesbrr.ui.parts.QuestionDialog
 import app.moneygoesbrr.ui.parts.RoundButton
 import app.moneygoesbrr.ui.parts.Segments
 import app.moneygoesbrr.ui.parts.TextAction
@@ -169,7 +170,7 @@ private fun KeyCard(model: SettingsViewModel, onKey: () -> Unit, onModel: () -> 
     }
     Text(
         (if (hasKey) "Key saved." else "The AI needs a free key from Google.") +
-            " On the free plan, Google uses what you type here to improve its products.",
+            " On the free plan, Google uses what you send it to improve its products.",
         Modifier.padding(end = 8.dp), color = palette.muted, fontSize = 15.sp,
     )
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -205,7 +206,7 @@ private fun BackupCard(model: SettingsViewModel) {
     Card(padding = PaddingValues(14.dp)) {
         Heading("Backup")
         Text(
-            "Saves every entry to a file. Choose Google Drive to keep it off this phone.",
+            "Saves your total and every entry to a file. Choose Google Drive to keep it off this phone.",
             Modifier.padding(top = 2.dp, bottom = 10.dp), color = palette.muted, fontSize = 15.sp,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

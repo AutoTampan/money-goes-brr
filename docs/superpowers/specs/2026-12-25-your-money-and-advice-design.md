@@ -1,6 +1,6 @@
 # Your money, alerts and AI advice
 
-Status: waiting for Dika's approval. What the person sees is specified in
+Status: approved by Dika on 2026-12-25 and built in 1.1. What the person sees is specified in
 https://claude.ai/artifact/RFF6S3dzcKikjY2qUCSfz9 and drawn in docs/screens/new-main-screen.png.
 This file adds the builder notes.
 

@@ -8,7 +8,10 @@ import app.moneygoesbrr.model.Draft
 import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.model.MonthSummary
 import app.moneygoesbrr.model.Snapshot
+import app.moneygoesbrr.model.Total
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -29,6 +32,18 @@ class MoneyRepository(
         val totals = rows.mapNotNull { row -> byId[row.categoryId]?.let { CategoryTotal(it, row.total) } }
         val (spending, income) = totals.partition { it.category.direction == Direction.OUT }
         MonthSummary(spending.sumOf { it.total }, income.sumOf { it.total }, spending)
+    }
+
+    /** What the person has now, or null until they set a total. */
+    fun money(): Flow<Long?> = dao.moneyLeft()
+
+    suspend fun setTotal(amount: Long, day: LocalDate) = dao.setMoney(MoneyRow(ONLY, amount, day, clock()))
+
+    /** Average spending a day over the last 30 days, or null before there is a week of entries. */
+    suspend fun usualPerDay(today: LocalDate): Long? {
+        val first = maxOf(dao.firstDay() ?: return null, today.minusDays(29))
+        val days = ChronoUnit.DAYS.between(first, today) + 1
+        return if (days < 7) null else dao.spendingBetween(first, today).sumOf { it.amount } / days
     }
 
     fun entries(month: YearMonth, categoryId: Long?): Flow<List<Entry>> =
@@ -82,7 +97,8 @@ class MoneyRepository(
     }
 
     suspend fun snapshot(): Snapshot = db.withTransaction {
-        Snapshot(dao.categoriesNow().map { it.toModel() }, dao.allEntries().map { it.toModel() })
+        Snapshot(dao.categoriesNow().map { it.toModel() }, dao.allEntries().map { it.toModel() },
+            dao.moneyNow()?.let { Total(it.amount, it.day, it.setAt) })
     }
 
     /**
@@ -96,6 +112,9 @@ class MoneyRepository(
             CategoryRow(it.id, it.name, it.direction, it.isOther, it.builtInKey)
         })
         dao.insertEntries(snapshot.entries.map { it.copy(id = 0).toRow() })
+        // Without one in the backup, the old total would no longer fit the entries.
+        dao.deleteMoney()
+        snapshot.total?.let { dao.setMoney(MoneyRow(ONLY, it.amount, it.day, it.setAt)) }
         Unit
     }
 
@@ -120,6 +139,8 @@ class MoneyRepository(
         val exists = dao.categoriesNow().any { it.id == categoryId && it.direction == direction }
         return if (exists) this else copy(categoryId = other(direction).id)
     }
+
+    private companion object { const val ONLY = 1L }
 }
 
 private fun CategoryRow.toModel() = Category(id, name, direction, isOther, builtInKey)

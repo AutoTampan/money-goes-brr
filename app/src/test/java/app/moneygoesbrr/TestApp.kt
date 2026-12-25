@@ -13,13 +13,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.moneygoesbrr.ai.AiEntry
+import app.moneygoesbrr.ai.AiLine
 import app.moneygoesbrr.ai.AiReader
+import app.moneygoesbrr.ai.LineKind
 import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.Cipher
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.ui.AppRoot
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 
 object FakeCipher : Cipher {
     override fun encrypt(plain: ByteArray) = byteArrayOf(9) + plain.map { (it.toInt() xor 7).toByte() }
@@ -31,7 +34,22 @@ object FakeCipher : Cipher {
 
 class FakeAi : AiReader {
     var answer: suspend () -> List<AiEntry> = { error("The AI should not be asked") }
-    override suspend fun read(line: String, categories: List<Category>, today: LocalDate) = answer()
+    var kind = LineKind.ENTRIES
+    var advice: suspend () -> String = { error("No advice was expected") }
+    val advised = mutableListOf<Pair<String, JsonObject>>()
+
+    override suspend fun read(line: String, categories: List<Category>, today: LocalDate) = AiLine(kind, answer())
+    override suspend fun advise(question: String, facts: JsonObject): String {
+        advised += question to facts
+        return advice()
+    }
+
+    /** The next line is a question, and gets [text] as its advice. */
+    fun willAdvise(text: String) {
+        kind = LineKind.QUESTION
+        answer = { emptyList() }
+        advice = { text }
+    }
 }
 
 val TODAY: LocalDate = LocalDate.of(2026, 12, 25)

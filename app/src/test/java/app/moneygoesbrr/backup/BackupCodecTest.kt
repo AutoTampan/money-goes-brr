@@ -4,6 +4,7 @@ import app.moneygoesbrr.model.Direction.IN
 import app.moneygoesbrr.model.Direction.OUT
 import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.model.Snapshot
+import app.moneygoesbrr.model.Total
 import app.moneygoesbrr.testCategories
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -22,10 +23,23 @@ class BackupCodecTest {
 
     @Test fun roundTrip() = assertEquals(snapshot, BackupCodec.decode(good))
 
+    @Test fun keepsTheTotal() {
+        val withTotal = snapshot.copy(total = Total(2_100_000, LocalDate.of(2026, 12, 24), 99))
+        assertEquals(withTotal, BackupCodec.decode(BackupCodec.encode(withTotal)))
+        refuses(withTotal.copy(total = withTotal.total!!.copy(amount = -1)))
+    }
+
+    @Test fun readsBackupsFromVersionOne() {
+        // Exactly what 1.0 wrote: version 1, and no total.
+        val old = good.replace(Regex(""""version":\s*2"""), "\"version\": 1").replace(Regex(""",\s*"total":\s*null"""), "")
+        assertEquals(false, old.contains("total"))
+        assertEquals(snapshot, BackupCodec.decode(old))
+    }
+
     @Test fun refusesOtherFiles() {
         listOf("", "{}", "[]", "hello", good.take(good.length / 2),
             good.replace("money goes brr", "other app"),
-            good.replace(Regex(""""version":\s*1"""), "\"version\": 2")).forEach(::refuses)
+            good.replace(Regex(""""version":\s*2"""), "\"version\": 3")).forEach(::refuses)
     }
 
     @Test fun refusesRecordsThatDoNotFit() {

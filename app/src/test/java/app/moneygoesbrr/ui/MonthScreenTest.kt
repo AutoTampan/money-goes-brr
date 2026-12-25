@@ -3,10 +3,14 @@ package app.moneygoesbrr.ui
 import app.moneygoesbrr.ai.AiEntry
 import app.moneygoesbrr.ai.AiException
 import app.moneygoesbrr.ai.AiProblem
+import app.moneygoesbrr.ai.LineKind
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonPrimitive
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.moneygoesbrr.TODAY
 import app.moneygoesbrr.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -139,5 +143,140 @@ class MonthScreenTest {
         compose.onNodeWithTag("intro").performClick()
         compose.mainClock.advanceTimeBy(600)
         compose.onNodeWithTag("intro").assertDoesNotExist()
+    }
+
+    private fun setMoney(amount: Long) = runBlocking { app.graph.repo.setTotal(amount, TODAY) }
+    private fun waitForMoney(amount: String) = compose.waitUntil(5_000) {
+        compose.onAllNodes(hasTestTag("money") and hasText(amount), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test fun settingYourMoneyAndSpendingIt() {
+        app.start()
+        app.waitForText("Set your money")
+        compose.onNodeWithText("Set your money").performClick()
+        app.field("Your money").performTextInput("abc")
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        app.field("Your money").performTextReplacement("100000")
+        compose.onNodeWithText("Save").performClick()
+        waitForMoney("Rp100.000")
+        app.add("coffee 15k")
+        app.waitForText("You have Rp85.000 left")
+        waitForMoney("Rp85.000")
+        app.waitForText("-Rp15.000 spent")
+        app.waitForText("15% spent")
+        compose.onAllNodesWithText("-Rp15.000").assertCountEquals(2) // Saved, and Latest.
+        // An earlier month has no total.
+        compose.onNodeWithContentDescription("Previous month").performClick()
+        app.waitForText("Spent this month")
+        compose.onNodeWithText("Set your money").assertDoesNotExist()
+    }
+
+    @Test fun showsTheThreeLatest() {
+        app.record("coffee 1k, lunch 2k, tea 3k, parking 4k")
+        app.start()
+        app.waitForText("Latest")
+        app.waitForText("parking")
+        compose.onNodeWithText("coffee").assertDoesNotExist()
+    }
+
+    @Test fun alertCanBeClosed() {
+        setMoney(20_000)
+        app.record("coffee 15k")
+        app.start()
+        app.waitForText("You’ve used 75% of your money this month.")
+        compose.onNodeWithContentDescription("Close alert").performScrollTo().performClick()
+        app.waitUntilGone("More than half is spent")
+        app.add("tea 4k")
+        app.waitForText("Almost all is spent")
+        app.add("tea 4k")
+        app.waitForText("Your money is below zero")
+        waitForMoney("-Rp3.000")
+    }
+
+    @Test fun aQuestionGetsAdviceAndSavesNothing() {
+        setMoney(2_100_000)
+        app.ai.willAdvise("You can. You’d have Rp1.800.000 left.")
+        app.start()
+        app.add("can i buy headphones 300k")
+        app.waitForText("Before your first advice")
+        assertEquals(0, app.ai.advised.size)
+        compose.onNodeWithText("OK, ask").performClick()
+        app.waitForText("You can. You’d have Rp1.800.000 left.")
+        app.waitForText("AI advice. Nothing was saved as spending.")
+        assertEquals("Rp1.800.000", app.ai.advised.single().second["money_left_if_spent"]!!.jsonPrimitive.content)
+        assertEquals(0, app.entries.size)
+        app.field("What did you spend or get?").assert(!hasText("can i buy headphones 300k"))
+        compose.onNodeWithContentDescription("Close advice").performClick()
+        app.waitUntilGone("You can. You’d have Rp1.800.000 left.")
+    }
+
+    @Test fun sayingNoSendsNothing() {
+        app.ai.willAdvise("x")
+        app.start()
+        app.add("can i buy headphones 300k")
+        app.waitForText("Before your first advice")
+        compose.onNodeWithText("Cancel").performClick()
+        app.waitUntilGone("Before your first advice")
+        app.field("What did you spend or get?").assertTextContains("can i buy headphones 300k")
+        assertEquals(0, app.ai.advised.size)
+    }
+
+    @Test fun adviceThatFailsKeepsTheText() {
+        app.graph.choices.adviceAllowed = true
+        app.ai.willAdvise("x")
+        app.ai.advice = { throw AiException(AiProblem.LIMIT) }
+        app.start()
+        app.add("can i buy headphones 300k")
+        app.waitForText("Free limit reached. Try again later. Your text is still here.")
+        app.field("What did you spend or get?").assertTextContains("can i buy headphones 300k")
+    }
+
+    @Test fun theMonthlyCheckUp() {
+        app.graph.choices.adviceAllowed = true
+        app.record("coffee 15k")
+        app.ai.advice = { "Going well." }
+        app.start()
+        app.waitForText("Get advice")
+        compose.onNodeWithText("Get advice").performScrollTo().performClick()
+        app.waitForText("Going well.")
+        assertEquals("How’s my month going?", app.ai.advised.single().first)
+    }
+
+    @Test fun asksWhenItIsNotSure() {
+        app.graph.choices.adviceAllowed = true
+        app.ai.kind = LineKind.UNSURE
+        app.ai.answer = { listOf(AiEntry("zorp", 50_000, "OUT", "Fun", "2026-12-25")) }
+        app.ai.advice = { "Maybe." }
+        app.start()
+        app.add("zorp 50k bisa")
+        app.waitForText("Did you spend this, or are you asking?")
+        assertEquals(0, app.entries.size)
+        compose.onNodeWithText("I’m asking").performClick()
+        app.waitForText("Maybe.")
+        app.waitUntilGone("Did you spend this, or are you asking?")
+        app.add("zorp 50k bisa")
+        app.waitForText("Did you spend this, or are you asking?")
+        compose.onNodeWithText("I spent it").performClick()
+        app.waitForText("Saved 1 entry")
+        assertEquals(50_000L, app.entries.single().amount)
+    }
+
+    @Test fun hidingAmounts() {
+        setMoney(2_100_000)
+        app.graph.choices.adviceAllowed = true
+        app.ai.willAdvise("You’d have Rp1.800.000 left, or 3 jt less.")
+        app.record("coffee 15k")
+        app.start()
+        app.add("can i buy headphones 300k")
+        app.waitForText("Rp1.800.000", substring = true)
+        compose.onNodeWithContentDescription("Hide amounts").performClick()
+        app.waitForText("You’d have hidden amount left, or hidden amount less.")
+        app.waitForText("can i buy headphones hidden amount")
+        for (secret in listOf("Rp", "300k", "15.000", "085", "888")) {
+            compose.onAllNodesWithText(secret, substring = true).assertCountEquals(0)
+        }
+        assertEquals(true, app.graph.choices.hidden.value)
+        compose.onNodeWithContentDescription("Show amounts").performClick()
+        waitForMoney("Rp2.085.000")
     }
 }

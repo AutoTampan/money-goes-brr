@@ -2,6 +2,7 @@ package app.moneygoesbrr.text
 
 import app.moneygoesbrr.model.MAX_AMOUNT
 import java.math.BigDecimal
+import kotlin.math.abs
 
 data class AmountMatch(val value: Long, val range: IntRange)
 
@@ -48,7 +49,7 @@ private fun amount(number: String, unit: String, hasPrefix: Boolean): Long? {
 }
 
 /** The amount as people write it in Indonesia, such as `Rp15.000`. */
-fun formatRupiah(amount: Long): String = "Rp" + groupThousands(amount)
+fun formatRupiah(amount: Long): String = (if (amount < 0) "-" else "") + "Rp" + groupThousands(abs(amount))
 
 fun groupThousands(amount: Long): String =
     amount.toString().reversed().chunked(3).joinToString(".").reversed()
@@ -65,6 +66,9 @@ fun readRupiahField(text: String): Long? {
     if (PLAIN.matches(clean)) return clean.toLongOrNull()?.takeIf { it in 1..MAX_AMOUNT }
     return readAmount(clean)
 }
+
+/** Reads the total someone has, which may also be nothing at all. */
+fun readTotal(text: String): Long? = if (text.trim() == "0") 0 else readRupiahField(text)
 
 private val TRAILING_NUMBER = Regex("""(?:^|\s+)\d[\d.,]*\p{L}{0,4}$""")
 

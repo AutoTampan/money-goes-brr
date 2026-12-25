@@ -59,4 +59,10 @@ class ReadAmountTest {
         )
         cases.forEach { (text, want) -> assertEquals(text, want, readRupiahField(text)) }
     }
+
+    @Test fun negativeRupiah() = assertEquals(
+        listOf("-Rp5.000", "-Rp500.000", "Rp0"), listOf(-5_000L, -500_000L, 0L).map(::formatRupiah))
+
+    @Test fun aTotalMayBeNothing() = assertEquals(
+        listOf(0L, 2_000_000L, 2_000_000L, null, null), listOf("0", "2jt", "2000000", "", "abc").map(::readTotal))
 }

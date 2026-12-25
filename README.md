@@ -1,7 +1,8 @@
 # money goes brr
 
-A personal Android app for money in and out. Type `coffee 15k` and it is recorded. It shows what
-was spent each month, and on what.
+A personal Android app for money in and out. Type `coffee 15k` and it is recorded. It shows how much
+money is left, what was spent each month, and on what. The same box answers questions, such as
+`can i buy headphones 300k`. The eye button hides every amount.
 
 ## Install or update
 
@@ -15,13 +16,14 @@ Simple lines work without it. For messier sentences, the app asks Google's Gemin
 1. In the app, open Settings and tap **Get a free key**. Sign in and create a key.
 2. Copy it, go back to the app, tap **Add** and paste it.
 
-The app sends only the typed line, the category names and today's date. On the free plan, Google uses
-that text to improve its products. The key is stored encrypted on the phone.
+To read a line, the app sends only that line, the category names and today's date. To give advice, it also
+sends the total and this month's figures by category, after asking once. It never sends the list of entries.
+On the free plan, Google uses what it gets to improve its products. The key is stored encrypted on the phone.
 
 ## Backup
 
 Settings, then **Save backup**. Choose Google Drive to keep the file off the phone. **Restore** replaces
-everything on the phone with the file. The Gemini key is not in the backup.
+everything on the phone with the file. Files from 1.0 have no total, so set it again after restoring one. The Gemini key is not in the backup.
 
 ## Building
 

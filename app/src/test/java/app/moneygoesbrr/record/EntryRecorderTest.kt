@@ -5,7 +5,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.moneygoesbrr.ai.AiEntry
 import app.moneygoesbrr.ai.AiException
 import app.moneygoesbrr.ai.AiProblem
+import app.moneygoesbrr.ai.AiLine
 import app.moneygoesbrr.ai.AiReader
+import app.moneygoesbrr.ai.LineKind
 import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.MoneyRepository
 import app.moneygoesbrr.model.Ask
@@ -15,6 +17,7 @@ import app.moneygoesbrr.record.RecordResult.AiFailed
 import app.moneygoesbrr.record.RecordResult.Done
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -27,11 +30,13 @@ class EntryRecorderTest {
     private val repo = MoneyRepository(db)
     private val asked = mutableListOf<String>()
     private var answer: () -> List<AiEntry> = { error("The AI should not be asked") }
+    private var kind = LineKind.ENTRIES
     private val ai = object : AiReader {
-        override suspend fun read(line: String, categories: List<Category>, today: LocalDate): List<AiEntry> {
+        override suspend fun read(line: String, categories: List<Category>, today: LocalDate): AiLine {
             asked += line
-            return answer()
+            return AiLine(kind, answer())
         }
+        override suspend fun advise(question: String, facts: JsonObject) = error("The recorder never asks for advice")
     }
     private val recorder = EntryRecorder(repo, ai) { today }
 
@@ -80,6 +85,30 @@ class EntryRecorderTest {
         runBlocking { recorder.answer(Ask("shirt", Direction.IN, 9, "$friday"), 200_000) }
         val entry = runBlocking { repo.snapshot().entries.single() }
         assertEquals(listOf(Direction.IN, 9L, friday), listOf(entry.direction, entry.categoryId, entry.date))
+    }
+
+    @Test fun aQuestionIsNeverSaved() {
+        answer = { emptyList() }
+        kind = LineKind.QUESTION
+        // Without the check, the phone alone would save this one as coffee.
+        assertEquals(RecordResult.Question, record("can i buy coffee 50k"))
+        kind = LineKind.UNSURE
+        assertEquals(RecordResult.Unsure, record("coffee 50k ga ya"))
+        assertEquals(emptyList<Any>(), saved())
+    }
+
+    @Test fun thePersonCanSayItWasSpending() {
+        kind = LineKind.UNSURE
+        answer = { listOf(AiEntry("zorp", 50_000, "OUT", "Fun", "2026-12-25")) }
+        assertEquals(RecordResult.Unsure, record("zorp 50k bisa"))
+        assertEquals(1, (runBlocking { recorder.record("zorp 50k bisa", spent = true) } as Done).savedIds.size)
+        assertEquals(listOf("zorp" to 50_000L), saved())
+    }
+
+    @Test fun aLineThatOnlyLooksLikeAQuestionIsSaved() {
+        answer = { listOf(AiEntry("coffee", 15_000, "OUT", "Food & drink", "2026-12-25")) }
+        record("coffee 15k is it?")
+        assertEquals(listOf("coffee" to 15_000L), saved())
     }
 
     @Test fun blankLineDoesNothing() =

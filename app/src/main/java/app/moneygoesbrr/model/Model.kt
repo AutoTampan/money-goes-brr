@@ -58,5 +58,8 @@ data class CategoryTotal(val category: Category, val total: Long)
 /** One month added up. [spending] has only categories with entries, largest first. */
 data class MonthSummary(val spent: Long, val received: Long, val spending: List<CategoryTotal>)
 
+/** Everything the person had when they set it. Entries saved later, for that [day] or after, change it. */
+data class Total(val amount: Long, val day: LocalDate, val setAt: Long)
+
 /** Everything a backup holds. */
-data class Snapshot(val categories: List<Category>, val entries: List<Entry>)
+data class Snapshot(val categories: List<Category>, val entries: List<Entry>, val total: Total? = null)

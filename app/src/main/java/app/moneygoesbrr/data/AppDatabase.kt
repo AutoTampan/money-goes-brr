@@ -1,12 +1,14 @@
 package app.moneygoesbrr.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
@@ -41,6 +43,10 @@ data class EntryRow(
     @ColumnInfo(index = true) val date: LocalDate,
     val createdAt: Long,
 )
+
+/** The one row holds what the person had when they last set it. */
+@Entity(tableName = "money")
+data class MoneyRow(@PrimaryKey val id: Long, val amount: Long, val day: LocalDate, val setAt: Long)
 
 data class TotalRow(val categoryId: Long, val total: Long)
 data class UsedCategory(val description: String, val categoryId: Long)
@@ -84,6 +90,29 @@ interface MoneyDao {
     @Query("SELECT description, categoryId FROM entries ORDER BY createdAt, id")
     suspend fun usedCategories(): List<UsedCategory>
 
+    @Query("SELECT * FROM entries WHERE date BETWEEN :from AND :to AND direction = 'OUT'")
+    suspend fun spendingBetween(from: LocalDate, to: LocalDate): List<EntryRow>
+
+    @Query("SELECT MIN(date) FROM entries")
+    suspend fun firstDay(): LocalDate?
+
+    /** What is left now, or null when no total was set. Entries the total already counted are left out. */
+    @Query(
+        """SELECT money.amount + COALESCE((
+             SELECT SUM(CASE direction WHEN 'IN' THEN entries.amount ELSE -entries.amount END) FROM entries
+             WHERE entries.createdAt > money.setAt AND entries.date >= money.day
+           ), 0) FROM money""",
+    )
+    fun moneyLeft(): Flow<Long?>
+
+    @Query("SELECT * FROM money")
+    suspend fun moneyNow(): MoneyRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setMoney(row: MoneyRow)
+
+    @Query("DELETE FROM money")
+    suspend fun deleteMoney()
+
     @Insert suspend fun insertEntries(entries: List<EntryRow>): List<Long>
     @Update suspend fun updateEntry(entry: EntryRow)
 
@@ -106,7 +135,10 @@ interface MoneyDao {
     suspend fun deleteAllCategories()
 }
 
-@Database(entities = [CategoryRow::class, EntryRow::class], version = 1)
+@Database(
+    entities = [CategoryRow::class, EntryRow::class, MoneyRow::class], version = 2,
+    autoMigrations = [AutoMigration(1, 2)],
+)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun money(): MoneyDao

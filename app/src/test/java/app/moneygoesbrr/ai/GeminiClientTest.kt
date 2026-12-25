@@ -5,6 +5,8 @@ import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.SocketEffect
@@ -42,8 +44,8 @@ class GeminiClientTest {
         """{"candidates":[{"content":{"parts":[{"text":"thinking","thought":true},{"text":${JsonPrimitive(text)}}]}}]}""")
 
     @Test fun readsAGoodAnswer() {
-        server.enqueue(answer("""{"entries":[{"description":"zorp","amount":10000,"direction":"OUT","category":"Fun","date":"2026-12-25"}]}"""))
-        assertEquals(listOf(AiEntry("zorp", 10_000, "OUT", "Fun", "2026-12-25")), read())
+        server.enqueue(answer("""{"kind":"ENTRIES","entries":[{"description":"zorp","amount":10000,"direction":"OUT","category":"Fun","date":"2026-12-25"}]}"""))
+        assertEquals(AiLine(LineKind.ENTRIES, listOf(AiEntry("zorp", 10_000, "OUT", "Fun", "2026-12-25"))), read())
 
         val request = server.takeRequest()
         assertEquals("/v1beta/models/some-model:generateContent", request.target)
@@ -51,6 +53,30 @@ class GeminiClientTest {
         val body = request.body!!.utf8()
         assertTrue(body.contains("zorp 10k") && body.contains("Food & drink") && body.contains("2026-12-25"))
         assertFalse(body.contains("secret-key"))
+    }
+
+    @Test fun knowsQuestions() {
+        server.enqueue(answer("""{"kind":"question","entries":[]}"""))
+        assertEquals(AiLine(LineKind.QUESTION, emptyList()), read())
+        server.enqueue(answer("""{"kind":"maybe","entries":[]}"""))
+        assertEquals(AiLine(LineKind.UNSURE, emptyList()), read())
+    }
+
+    private val facts = buildJsonObject { put("money_now", "Rp2.100.000"); put("money_left_if_spent", "Rp1.800.000") }
+    private fun advise() = runBlocking { client.advise("can i buy headphones 300k", facts) }
+
+    @Test fun givesAdvice() {
+        server.enqueue(answer("**You can.** You’d have Rp1.800.000 left."))
+        assertEquals("You can. You’d have Rp1.800.000 left.", advise())
+        val body = server.takeRequest().body!!.utf8()
+        assertTrue(body.contains("headphones 300k") && body.contains("Rp2.100.000"))
+    }
+
+    @Test fun adviceWithNothingUsableIsAProblem() {
+        for (text in listOf("", "Save Rp7.654.321 a day.")) {
+            server.enqueue(answer(text))
+            assertEquals(AiProblem.NO_ANSWER, try { advise(); null } catch (e: AiException) { e.problem })
+        }
     }
 
     @Test fun noKeySendsNothing() {

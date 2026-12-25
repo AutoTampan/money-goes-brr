@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import app.moneygoesbrr.ai.AiReader
 import app.moneygoesbrr.ai.GeminiClient
 import app.moneygoesbrr.data.AppDatabase
+import app.moneygoesbrr.data.ChoiceStorage
 import app.moneygoesbrr.data.Cipher
 import app.moneygoesbrr.data.KeyStorage
 import app.moneygoesbrr.data.KeystoreCipher
@@ -28,7 +29,9 @@ class AppGraph(
     val repo = MoneyRepository(db)
     val keys = KeyStorage(prefs, cipher)
     val theme = ThemeStorage(prefs)
-    val recorder = EntryRecorder(repo, ai(keys), today)
+    val choices = ChoiceStorage(prefs)
+    val ai = ai(keys)
+    val recorder = EntryRecorder(repo, this.ai, today)
 }
 
 class MoneyApp : Application() {

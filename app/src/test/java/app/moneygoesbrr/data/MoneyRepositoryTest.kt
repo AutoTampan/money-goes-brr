@@ -6,10 +6,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.moneygoesbrr.model.Direction.IN
 import app.moneygoesbrr.model.Direction.OUT
 import app.moneygoesbrr.model.Draft
+import android.database.sqlite.SQLiteDatabase
+import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -159,5 +166,85 @@ class MoneyRepositoryTest {
         repo.replaceAll(backup)
         repo.delete(typed) // What Undo on the month screen would do.
         assertEquals(1, repo.snapshot().entries.size)
+    }
+
+    private val today = LocalDate.of(2026, 12, 25)
+    private suspend fun money() = repo.money().first()
+
+    @Test fun moneyFollowsEntries() = runBlocking {
+        repo.add(listOf(draft(15_000)))
+        assertNull(money())
+        repo.setTotal(100_000, today)
+        assertEquals(100_000L, money())
+        val coffee = repo.add(listOf(draft(15_000))).single()
+        repo.add(listOf(Draft(50_000, IN, "pay", id("Salary", IN), today)))
+        assertEquals(135_000L, money())
+        repo.update(repo.entry(coffee)!!.copy(amount = 20_000))
+        assertEquals(130_000L, money())
+        repo.delete(listOf(coffee))
+        assertEquals(150_000L, money())
+        repo.add(listOf(draft(200_000)))
+        assertEquals(-50_000L, money())
+        repo.setTotal(0, today)
+        assertEquals(0L, money())
+    }
+
+    @Test fun theTotalAlreadyCountsWhatCameBefore() = runBlocking {
+        val before = repo.add(listOf(draft(15_000))).single()
+        repo.setTotal(100_000, today)
+        repo.add(listOf(draft(20_000, day = 24)))
+        repo.update(repo.entry(before)!!.copy(amount = 30_000))
+        repo.delete(listOf(before))
+        assertEquals(100_000L, money())
+    }
+
+    @Test fun backupsCarryTheTotal() = runBlocking {
+        repo.setTotal(100_000, today)
+        repo.add(listOf(draft(15_000)))
+        val saved = repo.snapshot()
+        repo.setTotal(1, today)
+        repo.replaceAll(saved)
+        assertEquals(85_000L, money())
+        repo.replaceAll(saved.copy(total = null))
+        assertNull(money())
+    }
+
+    @Test fun usualSpendingNeedsAWeek() = runBlocking {
+        assertNull(repo.usualPerDay(today))
+        repo.add(listOf(draft(70_000, day = 20)))
+        assertNull(repo.usualPerDay(today))
+        repo.add(listOf(draft(30_000, day = 16)))
+        assertEquals(10_000L, repo.usualPerDay(today))
+        // Only the last 30 days count.
+        repo.add(listOf(Draft(9_000_000, OUT, "x", id("Fun"), LocalDate.of(2026, 10, 1))))
+        assertEquals(100_000L / 30, repo.usualPerDay(today))
+    }
+
+    /** A database file exactly as version 1.0 made it. */
+    @Test fun updatingFromTheFirstVersionKeepsEntries() = runBlocking {
+        context.deleteDatabase("old.db")
+        val file = context.getDatabasePath("old.db").apply { parentFile!!.mkdirs() }
+        val schema = Json.parseToJsonElement(File("schemas/app.moneygoesbrr.data.AppDatabase/1.json").readText())
+            .jsonObject["database"]!!.jsonObject
+        fun sql(from: JsonObject, table: String) =
+            from["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}", table)
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            schema["entities"]!!.jsonArray.map { it.jsonObject }.forEach { entity ->
+                val table = entity["tableName"]!!.jsonPrimitive.content
+                old.execSQL(sql(entity, table))
+                entity["indices"]?.jsonArray?.forEach { old.execSQL(sql(it.jsonObject, table)) }
+            }
+            schema["setupQueries"]!!.jsonArray.forEach { old.execSQL(it.jsonPrimitive.content) }
+            old.execSQL("INSERT INTO categories VALUES (1, 'Food & drink', 'OUT', 0, 'food'), (2, 'Other', 'OUT', 1, 'other_out')")
+            old.execSQL("INSERT INTO entries VALUES (1, 15000, 'OUT', 'coffee', 1, '2026-12-25', 5)")
+            old.version = 1
+        }
+        val updated = AppDatabase.open(context, "old.db")
+        val new = MoneyRepository(updated) { 10 }
+        assertEquals(listOf("coffee" to 15_000L), new.snapshot().entries.map { it.description to it.amount })
+        assertNull(new.money().first())
+        new.setTotal(100_000, today)
+        assertEquals(100_000L, new.money().first())
+        updated.close()
     }
 }

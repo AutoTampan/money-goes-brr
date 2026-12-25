@@ -51,6 +51,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.moneygoesbrr.advice.percent
 import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.model.CategoryTotal
 import app.moneygoesbrr.model.MonthSummary
@@ -78,8 +80,10 @@ import app.moneygoesbrr.ui.parts.EntryRow
 import app.moneygoesbrr.ui.parts.Heading
 import app.moneygoesbrr.ui.parts.Icons
 import app.moneygoesbrr.ui.parts.LineIcon
+import app.moneygoesbrr.ui.parts.MoneyText
 import app.moneygoesbrr.ui.parts.PlainField
 import app.moneygoesbrr.ui.parts.Pressable
+import app.moneygoesbrr.ui.parts.QuestionDialog
 import app.moneygoesbrr.ui.parts.RoundButton
 import app.moneygoesbrr.ui.parts.TextAction
 import app.moneygoesbrr.ui.parts.cardShadow
@@ -88,10 +92,10 @@ import app.moneygoesbrr.ui.theme.Red
 import app.moneygoesbrr.ui.theme.palette
 import app.moneygoesbrr.ui.title
 import java.time.YearMonth
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 private val nothing = MonthSummary(0, 0, emptyList())
+private const val CHECK_UP = "How’s my month going?"
 
 @Composable
 fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
@@ -100,6 +104,9 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
     val recorded by model.recorded.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val focus = LocalFocusManager.current
+    val alert by model.alert.collectAsStateWithLifecycle()
+    val hidden by model.hidden.collectAsStateWithLifecycle()
+    var settingMoney by rememberSaveable { mutableStateOf(false) }
     val hasNews = recorded.entries.isNotEmpty() || model.asks.isNotEmpty() || model.unused.isNotEmpty()
 
     LifecycleResumeEffect(Unit) {
@@ -115,15 +122,56 @@ fun MonthScreen(model: MonthViewModel, open: (Route) -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-        TopBar { open(Route.Settings) }
+    LaunchedEffect(model.advice, model.unsure) {
+        if (model.advice != null || model.unsure != null) {
+            focus.clearFocus()
+            scroll.animateScrollTo(0)
+        }
+    }
+
+    // Screen readers shouldn't reach the page behind a dialog.
+    val dialog = settingMoney || model.needsConsent != null
+    val behind = if (dialog) Modifier.clearAndSetSemantics { } else Modifier
+    Column(behind.fillMaxSize().safeDrawingPadding().imePadding()) {
+        TopBar(hidden, model::toggleHidden) { open(Route.Settings) }
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
-            SpendingRing(totals?.summary ?: nothing, Modifier.align(Alignment.CenterHorizontally))
+            val canSet = totals?.isCurrent == true
+            SpendingRing(
+                totals?.summary ?: nothing, totals?.money, if (canSet) ({ settingMoney = true }) else null,
+                Modifier.align(Alignment.CenterHorizontally),
+            )
             MonthPicker(month, YearMonth.from(model.today), model::moveMonth)
-            Appearing(hasNews) { News(model, recorded, open) }
-            totals?.let { Categories(it, open) }
+            Appearing(model.unsure != null) { UnsureCard(model) }
+            Appearing(model.advice != null) { AdviceCard(model) }
+            Appearing(hasNews) { News(model, recorded, totals?.money, open) }
+            Appearing(alert != null) { AlertCard(alert, model::closeAlert) }
+            totals?.let {
+                if (it.latest.isNotEmpty()) Latest(it, open)
+                Categories(it, open) { model.ask(CHECK_UP) }
+            }
         }
         InputArea(model, open)
+    }
+    if (settingMoney) MoneyDialog(totals?.money.takeIf { !hidden }, model::setTotal) { settingMoney = false }
+    model.needsConsent?.let {
+        QuestionDialog(
+            "Before your first advice",
+            "To answer, the AI needs your question, your total, and this month’s spending by category and income. " +
+                "It doesn’t get your list of entries. On the free plan, Google can use what it gets to improve " +
+                "its products.",
+            "OK, ask", model::agree, model::refuse,
+        )
+    }
+}
+
+@Composable
+private fun Latest(totals: MonthTotals, open: (Route) -> Unit) = Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+    Card(Modifier.animateContentSize(), PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 6.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Heading("Latest")
+            TextAction("See all", { open(Route.Entries("${totals.month}")) })
+        }
+        totals.latest.forEach { (entry, category) -> EntryRow(entry, category, { open(Route.Form(entry.id)) }) }
     }
 }
 
@@ -134,7 +182,7 @@ private fun Appearing(visible: Boolean, content: @Composable () -> Unit) = Anima
 ) { content() }
 
 @Composable
-private fun TopBar(onSettings: () -> Unit) = Row(
+private fun TopBar(hidden: Boolean, onHide: () -> Unit, onSettings: () -> Unit) = Row(
     Modifier.fillMaxWidth().padding(start = 20.dp, top = 6.dp, end = 12.dp),
     Arrangement.SpaceBetween, Alignment.CenterVertically,
 ) {
@@ -145,7 +193,10 @@ private fun TopBar(onSettings: () -> Unit) = Row(
         },
         Modifier.semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Medium,
     )
-    RoundButton(Icons.Sliders, "Settings", onSettings)
+    Row {
+        RoundButton(if (hidden) Icons.EyeOff else Icons.Eye, if (hidden) "Show amounts" else "Hide amounts", onHide)
+        RoundButton(Icons.Sliders, "Settings", onSettings)
+    }
 }
 
 @Composable
@@ -165,7 +216,7 @@ private fun MonthPicker(month: YearMonth, current: YearMonth, move: (Long) -> Un
 }
 
 @Composable
-private fun Categories(totals: MonthTotals, open: (Route) -> Unit) = Column(
+private fun Categories(totals: MonthTotals, open: (Route) -> Unit, onAdvice: () -> Unit) = Column(
     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).animateContentSize(),
     Arrangement.spacedBy(8.dp),
 ) {
@@ -179,7 +230,7 @@ private fun Categories(totals: MonthTotals, open: (Route) -> Unit) = Column(
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Heading("Spending categories", Modifier.padding(start = 4.dp))
-        TextAction("See all", { open(Route.Entries("${totals.month}")) })
+        if (totals.isCurrent) TextAction("Get advice", onAdvice)
     }
     summary.spending.chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,8 +252,8 @@ private fun CategoryTile(total: CategoryTotal, spent: Long, modifier: Modifier, 
     Pressable(onClick, modifier.cardShadow(shape), background = palette.card, shape = shape) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text(formatRupiah(total.total), Modifier.weight(1f, fill = false), fontWeight = FontWeight.Medium, maxLines = 1)
-                Text(percent(total.total, spent), color = palette.muted)
+                MoneyText(formatRupiah(total.total), Modifier.weight(1f, fill = false), fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(percent(total.total.toDouble() / spent), color = palette.muted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(11.dp).background(total.category.color, CircleShape))
@@ -215,14 +266,9 @@ private fun CategoryTile(total: CategoryTotal, spent: Long, modifier: Modifier, 
     }
 }
 
-private fun percent(part: Long, whole: Long): String {
-    val percent = (part * 100.0 / whole).roundToInt()
-    return if (percent == 0) "<1%" else "$percent%"
-}
-
 /** What the last Add saved, and what it still needs to know. */
 @Composable
-private fun News(model: MonthViewModel, recorded: Recorded, open: (Route) -> Unit) = Column(
+private fun News(model: MonthViewModel, recorded: Recorded, money: Long?, open: (Route) -> Unit) = Column(
     Modifier.padding(horizontal = 16.dp, vertical = 4.dp).animateContentSize(), Arrangement.spacedBy(8.dp),
 ) {
     if (recorded.entries.isNotEmpty()) {
@@ -240,6 +286,9 @@ private fun News(model: MonthViewModel, recorded: Recorded, open: (Route) -> Uni
                     else "${category.name}, ${entry.date.fullTitle(model.today)}"
                 EntryRow(entry, category, { open(Route.Form(entry.id)) }, note = note, showEdit = true)
             }
+            if (money != null) {
+                MoneyText("You have ${formatRupiah(money)} left", Modifier.padding(top = 4.dp, bottom = 6.dp), palette.muted, 15.sp)
+            }
         }
     }
     val first = model.asks.find { it.latest }
@@ -249,7 +298,7 @@ private fun News(model: MonthViewModel, recorded: Recorded, open: (Route) -> Uni
         }
     }
     if (model.unused.isNotEmpty()) {
-        Text(
+        MoneyText(
             "Not recorded: " + model.unused.joinToString { groupThousands(it) },
             Modifier.padding(horizontal = 4.dp), color = palette.muted, fontSize = 15.sp,
         )
@@ -272,7 +321,7 @@ private fun AskCard(
     Card(Modifier.bringIntoViewRequester(card), padding = PaddingValues(start = 4.dp, top = 10.dp, end = 10.dp, bottom = 10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icons.Close, "Skip $ask", onSkip, tint = palette.muted)
-            Text("How much was “$ask”?", Modifier.weight(1f), fontWeight = FontWeight.Medium)
+            MoneyText("How much was “$ask”?", Modifier.weight(1f), fontWeight = FontWeight.Medium)
             Box(
                 Modifier.width(96.dp).height(48.dp).background(palette.raised, CircleShape)
                     .padding(horizontal = 16.dp),
@@ -298,7 +347,7 @@ private fun InputArea(model: MonthViewModel, open: (Route) -> Unit) = Column(
     // Keeps the last problem while the note slides away.
     var shown by remember { mutableStateOf(AiProblem.UNREACHABLE) }
     LaunchedEffect(model.problem) { model.problem?.let { shown = it } }
-    Appearing(model.problem != null) { AiNote(model.problem ?: shown) { open(Route.Settings) } }
+    Appearing(model.problem != null) { AiNote(model.problem ?: shown, model.text.isNotBlank()) { open(Route.Settings) } }
 
     // Lines read on the phone finish at once, so only a slower one gets this.
     var slow by remember { mutableStateOf(false) }
@@ -343,13 +392,14 @@ private fun AddButton(busy: Boolean, ready: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AiNote(problem: AiProblem, onSettings: () -> Unit) {
+private fun AiNote(problem: AiProblem, hasText: Boolean, onSettings: () -> Unit) {
     val (reason, action) = when (problem) {
         AiProblem.NO_KEY -> "No Gemini key yet." to "Add key"
         AiProblem.BAD_KEY -> "Gemini key not accepted." to "Check key"
         AiProblem.NO_MODEL -> "Gemini model not found." to "Check model"
         AiProblem.LIMIT -> "Free limit reached. Try again later." to null
         AiProblem.UNREACHABLE -> "Check your internet." to null
+        AiProblem.NO_ANSWER -> "It gave no clear answer. Try again." to null
     }
     Row(
         Modifier.padding(bottom = 8.dp).fillMaxWidth().background(palette.raised, RoundedCornerShape(20.dp))
@@ -358,7 +408,7 @@ private fun AiNote(problem: AiProblem, onSettings: () -> Unit) {
     ) {
         Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
             Text("AI can’t be reached", fontWeight = FontWeight.Medium)
-            Text("$reason Your text is still here.", color = palette.ink.copy(alpha = 0.8f), fontSize = 15.sp)
+            Text(if (hasText) "$reason Your text is still here." else reason, color = palette.ink.copy(alpha = 0.8f), fontSize = 15.sp)
         }
         action?.let { TextAction(it, onSettings) }
     }

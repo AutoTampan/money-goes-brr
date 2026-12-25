@@ -24,6 +24,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import app.moneygoesbrr.ui.form.FormViewModel
 import app.moneygoesbrr.ui.intro.Intro
 import app.moneygoesbrr.ui.month.MonthScreen
 import app.moneygoesbrr.ui.month.MonthViewModel
+import app.moneygoesbrr.ui.parts.LocalAmountsHidden
 import app.moneygoesbrr.ui.settings.SettingsScreen
 import app.moneygoesbrr.ui.settings.SettingsViewModel
 import app.moneygoesbrr.ui.theme.AppTheme
@@ -86,6 +88,7 @@ fun isDark(choice: ThemeChoice): Boolean = when (choice) {
 @Composable
 fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
     val choice by graph.theme.choice.collectAsStateWithLifecycle()
+    val hidden by graph.choices.hidden.collectAsStateWithLifecycle()
     var intro by rememberSaveable { mutableStateOf(playIntro) }
     var leftAt by rememberSaveable { mutableLongStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leftAt = SystemClock.elapsedRealtime() }
@@ -96,6 +99,7 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
         leftAt = 0
     }
     AppTheme(isDark(choice)) {
+        CompositionLocalProvider(LocalAmountsHidden provides hidden) {
         Box(Modifier.fillMaxSize().pageBackground()) {
             val snackbar = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
@@ -120,6 +124,7 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
                     contentColor = palette.ink, actionColor = palette.accentText,
                 )
             }
+        }
         }
     }
 }
