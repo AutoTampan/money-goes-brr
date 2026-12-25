@@ -18,6 +18,10 @@ This file adds the builder notes.
 - **Advice:** a second Gemini request, sent only after a one-time consent, with the question and figures the app
   has worked out: total, month spent and received by category, percent, money left after the purchase, days of
   usual spending (average of the last 30 days, needs 7 days of entries), a fifth of the top category. No entry list.
+- **Hide amounts:** an eye button left of Settings, remembered across launches, for every amount in the app including
+  those inside advice text and typed questions shown back. Percentages stay. Draw one fixed-length placeholder and blur
+  that, never the real digits, so neither shape nor length gives the amount away; dots below Android 12. Screen readers
+  hear "hidden". The typing box and the form's amount field stay readable. Drawn in docs/screens/hide-amounts.png.
 - **Failure:** the existing "AI can't be reached" note, and the text stays in the box.
 - **Out of scope:** saving goals, notifications, per-account totals, chat, investment or loan advice.
 
