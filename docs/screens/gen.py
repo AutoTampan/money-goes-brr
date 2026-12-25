@@ -15,7 +15,7 @@ def note(limb,w,anim=True):
     hand='<g transform="scale(1.3)" stroke-width="4.600"><path d="M-10 1c-5-11-4-22 3-23 7 0 8 11 7 22" fill="#FFFFFF"></path><path d="M-23 8c0-12 12-12 24-9 12 2 20 0 27-7 6-4 11 2 8 8-6 13-20 21-37 21-13 0-22-4-22-13z" fill="#FFFFFF"></path><path d="M13 5c6 0 11-2 15-5M10 12c7 0 13-2 18-6" stroke-width="3"></path></g>'
     return f'''<svg role="img" aria-label="A banknote character doing the 6 7 gesture, palms up, one hand high and one low" width="{w}" height="{round(w*.696)}" viewBox="-30 0 460 320" fill="none" stroke="#15171A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
 <ellipse cx="200" cy="302" rx="74" ry="7" fill="#000000" stroke="none" opacity="0.18"></ellipse>
-<g{A("transform-origin: 200px 296px; animation: pop 0.5s cubic-bezier(0.2,1.5,0.4,1) both")}>
+<g{""}>
 <path d="M172 214c-2 24-4 42-2 66M230 214c2 24 4 42 2 66" stroke="{limb}" stroke-width="8"></path>
 <path d="M174 274c-18-2-34 6-36 22h42c4-8 2-18-6-22zM228 274c18-2 34 6 36 22h-42c-4-8-2-18 6-22z" fill="#FFFFFF"></path>
 <g{A("transform-origin: 200px 260px; animation: sway 0.5s ease-in-out infinite alternate")}>
@@ -33,6 +33,14 @@ KEY='''@keyframes pop{from{transform:scale(0.2)}}
 @keyframes armL{from{transform:rotate(-50deg)}to{transform:rotate(18deg)}}
 @keyframes armR{from{transform:rotate(-50deg)}to{transform:rotate(18deg)}}
 @keyframes rise{from{transform:translateY(36px);opacity:0}}
+@keyframes letter{0%{transform:scale(0.3);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes bX{from{transform:translateX(-0.818em)}}
+@keyframes gX{from{transform:translateX(0.671em)}}
+@keyframes hop{50%{transform:translateY(-0.72em) rotate(14deg)}}
+@keyframes duck{50%{transform:translateY(0.5em) rotate(-10deg)}}
+@keyframes appear{from{transform:scale(0)}}
+@keyframes land{30%{transform:scale(1.12,0.86)}65%{transform:scale(0.95,1.07)}}
+@keyframes down{from{transform:translateY(-190px)}}
 @keyframes brr{from{transform:translateX(-3px) rotate(-2deg)}to{transform:translateX(3px) rotate(2deg)}}
 @media (prefers-reduced-motion: reduce){.m{animation:none!important}}'''
 PLAINJS='''class Component extends DCLogic {
@@ -45,7 +53,7 @@ state = { month: false };
 componentDidMount() {
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 const next = () => {
-this.timer = setTimeout(() => { this.setState({ month: !this.state.month }); next(); }, this.state.month ? 2500 : 2600);
+this.timer = setTimeout(() => { this.setState({ month: !this.state.month }); next(); }, this.state.month ? 2500 : 2900);
 };
 next();
 }
@@ -111,7 +119,12 @@ a{{color:{ink}}}a:hover{{color:{mut}}}
     F={}
     word=lambda t,d,x='':f'<span class="m" style="display: inline-block; animation: rise 0.35s ease-out {d}s backwards">{x or t}</span>'
     brr=f'<span class="m" style="display: inline-block; color: {T["red"]}; animation: brr 0.08s linear infinite alternate">brr</span>'
-    F['Intro']=('Intro',f'<sc-if value="{{{{ intro }}}}" hint-placeholder-val="{{{{ true }}}}"><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 60px">{note(ink,386)}<h1 style="margin: 26px 0 0; font-size: 42px; line-height: 1.1; font-weight: 500; display: flex; gap: 11px">{word("money",.35)}{word("goes",.5)}{word("",.65,brr)}</h1></div></sc-if><sc-if value="{{{{ month }}}}" hint-placeholder-val="{{{{ false }}}}"><dc-import name="{p}Main" hint-size="390px,844px"></dc-import></sc-if>')
+    E='cubic-bezier(0.5,0,0.3,1)'
+    def letter(l,pop,x='',y='',c=ink):
+        an=lambda k:f' class="m" style="display: inline-block; animation: {k}"' if k else ' style="display: inline-block"'
+        return f'<span{an(x)}><span{an(y)}><span{an(f"letter 0.3s ease-out {pop}s backwards")}><span style="color: {c}">{l}</span></span></span></span>'
+    mgb=letter('M',0.02)+letter('G',0.18,f'gX 0.55s {E} 0.65s backwards','duck 0.55s ease-in-out 0.65s')+letter('B',0.1,f'bX 0.55s {E} 0.65s backwards','hop 0.55s ease-in-out 0.65s',T['red'])
+    F['Intro']=('Intro',f'<sc-if value="{{{{ intro }}}}" hint-placeholder-val="{{{{ true }}}}"><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 40px"><div class="m" style="animation: appear 0.45s cubic-bezier(0.2,1.5,0.4,1) 1.35s backwards; transform-origin: 50% 90%">{note(ink,386)}</div><div class="m" style="margin-top: 14px; animation: down 0.4s {E} 1.25s backwards"><div class="m" aria-label="MGB" style="font-size: 100px; line-height: 1; font-weight: 600; display: flex; gap: 0.04em; animation: land 0.3s ease-out 1.15s">{mgb}</div></div><h1 style="margin: 10px 0 0; font-size: 30px; line-height: 1.1; font-weight: 500; display: flex; gap: 8px">{word("money",1.5)}{word("goes",1.6)}{word("",1.7,brr)}</h1></div></sc-if><sc-if value="{{{{ month }}}}" hint-placeholder-val="{{{{ false }}}}"><dc-import name="{p}Main" hint-size="390px,844px"></dc-import></sc-if>')
     F['Main']=('Month',top+ring(base)+tiles(base)+box())
     F['Added']=('After adding',top+ring(aft)+f'<div style="padding: 4px 16px 0; display: flex; flex-direction: column; gap: 8px">'+cd(f'<div style="display: flex; align-items: center; justify-content: space-between"><h2 style="margin: 0; font-size: 18px; font-weight: 500">Saved 2 entries</h2><a href="{H("Main")}" style="min-height: 44px; display: flex; align-items: center; font-weight: 500; color: {T["red"]}">Undo</a></div>'+row('coffee','Food & drink',15000,0,1)+row('parking','Transport',5000,0,1),'4px 16px 6px')
       +cd(f'<div style="display: flex; align-items: center; gap: 8px"><label for="ask" style="flex: 1; font-weight: 500">How much was “snacks”?</label><input id="ask" placeholder="10k" style="width: 78px; height: 48px; box-sizing: border-box; border: 0; border-radius: 24px; padding: 0 16px; font: inherit; background: {hi}; color: {ink}">{rb("Save amount",UP,None,RED,"#FFFFFF")}</div>','10px 10px 10px 16px')+'</div>'+box())
@@ -162,7 +175,7 @@ body{{margin:0}}
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; background: #1D2023; color: #F5F6F7; font-family: Outfit, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 56px">
 <h1 style="margin: 0; font-size: 22px; font-weight: 500">App icon</h1>{icon(280,72)}
-<div style="display: flex; align-items: flex-end; gap: 36px"><div style="display: flex; flex-direction: column; align-items: center; gap: 8px">{icon(72,36)}<span style="font-size: 14px">money goes brr</span></div><div style="display: flex; flex-direction: column; align-items: center; gap: 8px">{icon(72,20)}<span style="font-size: 14px">money goes brr</span></div></div>
+<div style="display: flex; align-items: flex-end; gap: 36px"><div style="display: flex; flex-direction: column; align-items: center; gap: 8px">{icon(72,36)}<span style="font-size: 14px">MGB</span></div><div style="display: flex; flex-direction: column; align-items: center; gap: 8px">{icon(72,20)}<span style="font-size: 14px">MGB</span></div></div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{{"$preview":{{"width":390,"height":844}}}}'>
