@@ -97,6 +97,7 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
         // A negative time means the phone restarted in between.
         if (playIntro && leftAt != 0L && away !in 0..AWAY_MS) intro = true
         leftAt = 0
+        graph.updater.onOpen()
     }
     AppTheme(isDark(choice)) {
         CompositionLocalProvider(LocalAmountsHidden provides hidden) {

@@ -56,6 +56,7 @@ import app.moneygoesbrr.ui.parts.RoundButton
 import app.moneygoesbrr.ui.parts.Segments
 import app.moneygoesbrr.ui.parts.TextAction
 import app.moneygoesbrr.ui.theme.palette
+import app.moneygoesbrr.ui.update.VersionCard
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.io.InputStream
@@ -101,6 +102,7 @@ fun SettingsScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) -
             CategoriesCard(categories, { open = Open.NewCategory }) { open = Open.Edit(it) }
             KeyCard(model, { open = Open.Key }) { open = Open.Model }
             BackupCard(model)
+            VersionCard(model.version, model.updater)
         }
     }
     AnimatedContent(
