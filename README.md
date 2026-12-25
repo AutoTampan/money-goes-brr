@@ -29,7 +29,8 @@ Simple lines work without it. For messier sentences, the app asks Google's Gemin
 2. Copy it, go back to the app, tap **Add** and paste it.
 
 To read a line, the app sends only that line, the names of the categories and saving goals, and today's date. To
-give advice, it also sends the total, this month's figures by category and the figures of each goal, after asking once. It never sends the list of entries.
+give advice, it also sends the total, this month's figures by category and the figures of each goal, after
+asking once. It never sends the list of entries.
 On the free plan, Google uses what it gets to improve its products. The key is stored encrypted on the phone.
 
 ## Backup

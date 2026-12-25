@@ -39,4 +39,4 @@ Dika approved the design on 2026-12-25 and was told that coding follows directly
   `readSaving(part, goals, today): SavingRead?`; `Ask.saving`; `RecordResult.NoGoal`, `RecordResult.NotEnough`. Tests: SavingLineTest, EntryRecorderTest, GeminiClientTest.
 - [x] **3. Saving advice** `advice/MoneyFacts.kt`, `data/ChoiceStorage.kt`: goal figures, second consent. Test: MoneyFactsTest.
 - [x] **4. Pages** `ui/goals/*`, `ui/month/*`, `ui/AppRoot.kt`: bottom bar, Saving, goal page, goal form, buy dialog. Test: SavingScreenTest.
-- [ ] **5. Release** README, merge 1.2, version, full tests, lint, screenshots to look at, signed file, signature compared with 1.1.
+- [x] **5. Release** README, merge 1.2, version, full tests, lint, screenshots to look at, signed file, signature compared with 1.1.
