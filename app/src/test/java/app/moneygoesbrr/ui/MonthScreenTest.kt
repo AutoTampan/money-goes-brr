@@ -171,6 +171,33 @@ class MonthScreenTest {
         compose.onNodeWithText("Set your money").assertDoesNotExist()
     }
 
+    @Test fun yourMoneyComesFromTheEntries() {
+        app.start()
+        app.waitForText("Set your money")
+        app.add("masuk 500rb")
+        waitForMoney("Rp500.000")
+        app.waitUntilGone("Set your money")
+        app.add("coffee 15k")
+        waitForMoney("Rp485.000")
+        app.waitForText("You have Rp485.000 left")
+    }
+
+    @Test fun aTypedTotalCanGoBackToTheEntries() {
+        app.record("gaji 500rb")
+        app.start()
+        waitForMoney("Rp500.000")
+        fun openDialog() = compose.onNodeWithTag("money", useUnmergedTree = true).performClick()
+        openDialog()
+        compose.onNodeWithText("Count from my entries").assertDoesNotExist()
+        app.field("Your money").performTextReplacement("900000")
+        compose.onNodeWithText("Save").performClick()
+        waitForMoney("Rp900.000")
+        openDialog()
+        compose.onNodeWithText("Count from my entries").performClick()
+        waitForMoney("Rp500.000")
+        app.waitUntilGone("Count from my entries")
+    }
+
     @Test fun showsTheThreeLatest() {
         app.record("coffee 1k, lunch 2k, tea 3k, parking 4k")
         app.start()

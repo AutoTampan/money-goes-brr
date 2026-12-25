@@ -52,10 +52,16 @@ class MoneyRepository(
         MonthSummary(spending.sumOf { it.total }, income.sumOf { it.total }, spending, moved)
     }
 
-    /** What the person has now, or null until they set a total. */
+    /** What the person has now, or null until money came in or they set a total. */
     fun money(): Flow<Long?> = dao.moneyLeft()
 
     suspend fun setTotal(amount: Long, day: LocalDate) = dao.setMoney(MoneyRow(ONLY, amount, day, clock()))
+
+    /** Whether the person typed a total themselves. */
+    fun hasTotal(): Flow<Boolean> = dao.hasMoney()
+
+    /** Forgets the typed total, so the money is counted from the entries again. */
+    suspend fun clearTotal() = dao.deleteMoney()
 
     /** Average spending a day over the last 30 days, without what savings paid for, or null before there is a week of entries. */
     suspend fun usualPerDay(today: LocalDate): Long? {
@@ -222,7 +228,7 @@ class MoneyRepository(
             CategoryRow(it.id, it.name, it.direction, it.isOther, it.builtInKey)
         })
         dao.insertEntries(snapshot.entries.map { it.copy(id = 0).toRow() })
-        // Without one in the backup, the old total would no longer fit the entries.
+        // Without one in the backup, the money is counted from the entries.
         dao.deleteMoney()
         snapshot.total?.let { dao.setMoney(MoneyRow(ONLY, it.amount, it.day, it.setAt)) }
         Unit

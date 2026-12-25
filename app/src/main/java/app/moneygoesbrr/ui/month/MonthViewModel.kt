@@ -71,7 +71,7 @@ data class MonthTotals(
     val summary: MonthSummary,
     val latest: List<Pair<Entry, Category>>,
     val spendingCount: Int,
-    /** Null for an earlier month, or before the person sets a total. */
+    /** Null for an earlier month, or before money came in or the person set a total. */
     val money: Long?,
     val isCurrent: Boolean,
 )
@@ -112,6 +112,9 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
                 ?.let { alertFor(it.summary, it.money, it.spendingCount, closed) }
         } }
         .stateIn(viewModelScope, WhileSubscribed(5_000), null)
+
+    /** Whether the money starts from a total the person typed. */
+    val hasTotal: StateFlow<Boolean> = graph.repo.hasTotal().stateIn(viewModelScope, WhileSubscribed(5_000), false)
 
     val goals: StateFlow<List<GoalProgress>?> = graph.repo.goals().stateIn(viewModelScope, WhileSubscribed(5_000), null)
     val tab: StateFlow<Tab> = saved.getStateFlow(TAB, Tab.HOME)
@@ -265,6 +268,8 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
     }
 
     fun setTotal(amount: Long) = work { graph.repo.setTotal(amount, graph.today()) }
+
+    fun clearTotal() = work { graph.repo.clearTotal() }
 
     fun toggleHidden() = graph.choices.setHidden(!hidden.value)
 

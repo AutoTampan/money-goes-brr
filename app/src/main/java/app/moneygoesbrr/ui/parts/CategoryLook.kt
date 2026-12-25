@@ -25,10 +25,10 @@ val Category.color: Color
         "food" -> Color(0xFFF9B52B)
         "bills" -> Color(0xFF8574E0)
         "transport" -> Color(0xFF4C7DF5)
-        "shopping", "salary" -> Color(0xFF6BA676)
+        "shopping", "salary", "other_in" -> Color(0xFF6BA676)
         "health" -> Color(0xFFF4615C)
         "fun" -> Color(0xFF3DB4C2)
-        "other_out", "other_in" -> Color(0xFF8E959C)
+        "other_out" -> Color(0xFF8E959C)
         else -> extraColors[(id % extraColors.size).toInt()]
     }
 
@@ -40,8 +40,8 @@ val Category.icon: ImageVector
         "shopping" -> Icons.Bag
         "health" -> Icons.Heart
         "fun" -> Icons.Ticket
-        "salary" -> Icons.Received
-        "other_out", "other_in" -> Icons.Dots
+        "salary", "other_in" -> Icons.Received
+        "other_out" -> Icons.Dots
         else -> Icons.Tag
     }
 

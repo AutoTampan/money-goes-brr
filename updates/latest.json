@@ -1,8 +1,8 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4",
-  "file": "money-goes-brr-1.4.apk",
+  "versionCode": 6,
+  "versionName": "1.5",
+  "file": "money-goes-brr-1.5.apk",
   "size": 10704851,
-  "sha256": "457c8fa4768a65a5277ea07424aaf7160686e8876e1b637e88bf30422f884313",
-  "notes": "New Saving page: set goals, type \"add 100k to laptop\", and ask for saving advice."
+  "sha256": "61346b10ffce5ff3c46de74fdb65d9a54d372fa1d8ff7f2d744dca65dbd59c1b",
+  "notes": "Your money now adds up by itself from what you enter, and masuk gets the green salary icon."
 }

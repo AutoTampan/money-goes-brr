@@ -28,6 +28,11 @@ val WORDS: Map<String, String> = (
         words("salary", "gaji gajian salary")
     ).toMap()
 
+/** With nothing else but [MONEY_WORDS], as in "masuk 500rb" or "add 500k", these mean money that came in. */
+val COMING_IN_WORDS: Set<String> =
+    "masuk masukin masukkan pemasukan income in add added tambah tambahin tambahkan".split(' ').toSet()
+val MONEY_WORDS: Set<String> = setOf("uang", "duit", "money", "cash")
+
 /** With these, a word like "salary" is money going out to someone else. */
 val PAYING_WORDS: Set<String> = setOf("paid", "pay", "paying", "bayar", "suster", "mbak", "bibi")
 
