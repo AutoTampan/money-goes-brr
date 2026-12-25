@@ -1,0 +1,51 @@
+package app.moneygoesbrr.record
+
+import app.moneygoesbrr.ai.AiException
+import app.moneygoesbrr.ai.AiProblem
+import app.moneygoesbrr.ai.AiReader
+import app.moneygoesbrr.ai.checkAnswer
+import app.moneygoesbrr.data.MoneyRepository
+import app.moneygoesbrr.model.Draft
+import app.moneygoesbrr.model.PartResult
+import app.moneygoesbrr.text.LocalParser
+import app.moneygoesbrr.text.splitLine
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+
+sealed interface RecordResult {
+    /** [asks] still need an amount. [unused] are typed amounts that were not recorded. */
+    data class Done(val savedIds: List<Long>, val asks: List<String>, val unused: List<Long>) : RecordResult
+
+    /** Nothing was saved. */
+    data class AiFailed(val problem: AiProblem) : RecordResult
+}
+
+/** Turns a typed line into saved entries, asking the AI only when a part needs it. */
+class EntryRecorder(
+    private val repo: MoneyRepository,
+    private val ai: AiReader,
+    private val today: () -> LocalDate,
+) {
+    suspend fun record(line: String): RecordResult {
+        val today = today()
+        val categories = repo.categories().first()
+        val parser = LocalParser(categories, repo.history())
+        val parts = splitLine(line).map { parser.parse(it, today) }
+
+        if (parts.none { it is PartResult.NeedsAi }) {
+            val drafts = parts.filterIsInstance<PartResult.Ready>().map { it.draft }
+            val asks = parts.filterIsInstance<PartResult.AskAmount>().map { it.text }
+            return RecordResult.Done(save(drafts), asks, emptyList())
+        }
+        val answer = try {
+            ai.read(line.trim(), categories, today)
+        } catch (e: AiException) {
+            return RecordResult.AiFailed(e.problem)
+        }
+        val checked = checkAnswer(line, answer, categories, today)
+        return RecordResult.Done(save(checked.drafts), checked.asks, checked.unused)
+    }
+
+    private suspend fun save(drafts: List<Draft>): List<Long> =
+        if (drafts.isEmpty()) emptyList() else repo.add(drafts)
+}

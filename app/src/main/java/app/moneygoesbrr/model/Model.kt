@@ -29,3 +29,21 @@ sealed interface PartResult {
     data class AskAmount(val text: String) : PartResult
     data class NeedsAi(val text: String) : PartResult
 }
+
+data class Entry(
+    val id: Long,
+    val amount: Long,
+    val direction: Direction,
+    val description: String,
+    val categoryId: Long,
+    val date: LocalDate,
+    val createdAt: Long,
+)
+
+data class CategoryTotal(val category: Category, val total: Long)
+
+/** One month added up. [spending] has only categories with entries, largest first. */
+data class MonthSummary(val spent: Long, val received: Long, val spending: List<CategoryTotal>)
+
+/** Everything a backup holds. */
+data class Snapshot(val categories: List<Category>, val entries: List<Entry>)

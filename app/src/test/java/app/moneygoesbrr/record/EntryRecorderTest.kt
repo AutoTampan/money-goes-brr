@@ -1,0 +1,78 @@
+package app.moneygoesbrr.record
+
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.moneygoesbrr.ai.AiEntry
+import app.moneygoesbrr.ai.AiException
+import app.moneygoesbrr.ai.AiProblem
+import app.moneygoesbrr.ai.AiReader
+import app.moneygoesbrr.data.AppDatabase
+import app.moneygoesbrr.data.MoneyRepository
+import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.record.RecordResult.AiFailed
+import app.moneygoesbrr.record.RecordResult.Done
+import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class EntryRecorderTest {
+    private val today = LocalDate.of(2026, 12, 25)
+    private val db = AppDatabase.inMemory(ApplicationProvider.getApplicationContext())
+    private val repo = MoneyRepository(db)
+    private val asked = mutableListOf<String>()
+    private var answer: () -> List<AiEntry> = { error("The AI should not be asked") }
+    private val ai = object : AiReader {
+        override suspend fun read(line: String, categories: List<Category>, today: LocalDate): List<AiEntry> {
+            asked += line
+            return answer()
+        }
+    }
+    private val recorder = EntryRecorder(repo, ai) { today }
+
+    @After fun close() = db.close()
+
+    private fun record(line: String) = runBlocking { recorder.record(line) }
+    private fun saved() = runBlocking { repo.snapshot().entries.map { it.description to it.amount } }
+
+    @Test fun simpleLinesNeverNeedTheAi() {
+        assertEquals(3, (record("coffee 15k, parking 5 ribu, got paid 6jt") as Done).savedIds.size)
+        assertEquals(listOf("coffee" to 15_000L, "parking" to 5_000L, "got paid" to 6_000_000L), saved())
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test fun asksForAMissingAmount() {
+        val done = record("coffee 15k, parking") as Done
+        assertEquals(listOf("parking"), done.asks)
+        assertEquals(listOf("coffee" to 15_000L), saved())
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test fun sendsTheWholeLineOnce() {
+        answer = { listOf(AiEntry("coffee", 15_000, "OUT", "Food & drink", "2026-12-25"),
+            AiEntry("zorp", 10_000, "OUT", "Fun", "2026-12-24")) }
+        assertEquals(2, (record("coffee 15k, zorp 10k") as Done).savedIds.size)
+        assertEquals(listOf("coffee 15k, zorp 10k"), asked)
+        assertEquals(listOf("coffee" to 15_000L, "zorp" to 10_000L), saved())
+    }
+
+    @Test fun savesNothingWhenTheAiFails() {
+        answer = { throw AiException(AiProblem.UNREACHABLE) }
+        assertEquals(AiFailed(AiProblem.UNREACHABLE), record("coffee 15k, zorp 10k"))
+        assertEquals(emptyList<Any>(), saved())
+    }
+
+    @Test fun blankLineDoesNothing() =
+        assertEquals(Done(emptyList(), emptyList(), emptyList()), record("  "))
+
+    @Test fun remembersACategoryFromBefore() {
+        answer = { listOf(AiEntry("zorp", 10_000, "OUT", "Fun", "2026-12-25")) }
+        record("zorp 10k")
+        record("zorp 12k")
+        assertEquals(1, asked.size)
+        assertEquals(listOf("zorp" to 10_000L, "zorp" to 12_000L), saved())
+    }
+}
