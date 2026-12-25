@@ -1,8 +1,8 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
-  "file": "money-goes-brr-1.2.apk",
-  "size": 10606143,
-  "sha256": "65770de48a52eb7837e366ea7339c1603c50766dce3c7501cc3c9eb3227577a0",
-  "notes": "The app now tells you when a new version is out."
+  "versionCode": 4,
+  "versionName": "1.3",
+  "file": "money-goes-brr-1.3.apk",
+  "size": 10606547,
+  "sha256": "aec793b033f61277d2595dbfefa2576a84b30c96515ec26c9d159a7ffe5c8347",
+  "notes": "New intro: MBG turns into MGB, and MGB is now the name under the icon."
 }
