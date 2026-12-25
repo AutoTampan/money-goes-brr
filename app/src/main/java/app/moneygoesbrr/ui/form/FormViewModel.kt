@@ -1,0 +1,113 @@
+package app.moneygoesbrr.ui.form
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.moneygoesbrr.AppGraph
+import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.model.Direction
+import app.moneygoesbrr.model.Draft
+import app.moneygoesbrr.model.Entry
+import app.moneygoesbrr.text.readRupiahField
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** What the form holds. It survives Android closing the app in the background. */
+data class Fields(
+    val direction: Direction, val amount: String, val description: String, val categoryId: Long, val date: LocalDate,
+)
+
+class FormViewModel(
+    private val graph: AppGraph,
+    private val saved: SavedStateHandle,
+    entryId: Long,
+) : ViewModel() {
+    val today: LocalDate get() = graph.today()
+    val editing = entryId != 0L
+    private var original: Entry? = null
+    private var working = false
+
+    var categories by mutableStateOf(emptyList<Category>())
+        private set
+
+    /** Null until loaded. */
+    var fields by mutableStateOf<Fields?>(null)
+        private set
+
+    /** The entry was deleted somewhere else, so there is nothing to edit. */
+    var missing by mutableStateOf(false)
+        private set
+
+    val amount: Long? get() = fields?.let { readRupiahField(it.amount) }
+
+    init {
+        viewModelScope.launch {
+            categories = graph.repo.categories().first()
+            original = if (editing) graph.repo.entry(entryId) else null
+            val entry = original
+            missing = editing && entry == null
+            fields = restored() ?: when {
+                entry != null ->
+                    Fields(entry.direction, "${entry.amount}", entry.description, entry.categoryId, entry.date)
+                else -> Fields(Direction.OUT, "", "", other(Direction.OUT), today)
+            }
+        }
+    }
+
+    fun change(new: Fields) {
+        val old = fields ?: return
+        // Money in and money out have different categories.
+        val fixed = if (new.direction == old.direction) new else new.copy(categoryId = other(new.direction))
+        fields = fixed
+        saved[KEY] = arrayListOf(
+            fixed.direction.name, fixed.amount, fixed.description, "${fixed.categoryId}", "${fixed.date}",
+        )
+    }
+
+    fun save(done: () -> Unit) = work {
+        val fields = fields ?: return@work
+        val amount = amount ?: return@work
+        val description = fields.description.trim().ifEmpty { categories.first { it.id == fields.categoryId }.name }
+        when (val entry = original) {
+            null -> graph.repo.add(listOf(Draft(amount, fields.direction, description, fields.categoryId, fields.date)))
+            else -> graph.repo.update(entry.copy(
+                amount = amount, direction = fields.direction, description = description,
+                categoryId = fields.categoryId, date = fields.date,
+            ))
+        }
+        done()
+    }
+
+    fun delete(done: (Entry) -> Unit) = work {
+        val entry = original ?: return@work
+        graph.repo.delete(listOf(entry.id))
+        done(entry)
+    }
+
+    /** Called from the Undo message, after this page is gone. */
+    fun undoDelete(entry: Entry): suspend () -> Unit {
+        val repo = graph.repo
+        return { repo.restore(entry) }
+    }
+
+    private fun other(direction: Direction) = categories.first { it.isOther && it.direction == direction }.id
+
+    private fun restored(): Fields? {
+        val (direction, amount, description, category, date) = saved.get<ArrayList<String>>(KEY) ?: return null
+        val id = category.toLong().takeIf { id -> categories.any { it.id == id } }
+        val way = Direction.valueOf(direction)
+        return Fields(way, amount, description, id ?: other(way), LocalDate.parse(date))
+    }
+
+    private fun work(block: suspend () -> Unit) {
+        if (working) return
+        working = true
+        viewModelScope.launch { try { block() } finally { working = false } }
+    }
+
+    private companion object { const val KEY = "fields" }
+}

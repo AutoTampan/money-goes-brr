@@ -5,6 +5,9 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Updates install over the app only when they are signed with the same key. It is never in this repository.
+val signingFile = providers.environmentVariable("SIGNING_KEYSTORE")
+
 android {
     namespace = "app.moneygoesbrr"
     compileSdk {
@@ -20,12 +23,32 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        create("release") {
+            if (signingFile.isPresent) {
+                storeFile = file(signingFile.get())
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes { release { signingConfig = signingConfigs.getByName("release") } }
+
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.maxParallelForks = 3 }
+    }
+}
+
+tasks.matching { it.name == "validateSigningRelease" }.configureEach {
+    val hasKey = signingFile.isPresent
+    doFirst { check(hasKey) { "Set SIGNING_KEYSTORE and the other SIGNING_ values. See README.md." } }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
@@ -34,9 +57,11 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    implementation(libs.core.ktx)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.navigation.compose)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)

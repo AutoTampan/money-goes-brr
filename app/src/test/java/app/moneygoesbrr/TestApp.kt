@@ -1,0 +1,80 @@
+package app.moneygoesbrr
+
+import android.content.Context
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import app.moneygoesbrr.ai.AiEntry
+import app.moneygoesbrr.ai.AiReader
+import app.moneygoesbrr.data.AppDatabase
+import app.moneygoesbrr.data.Cipher
+import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.ui.AppRoot
+import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
+
+object FakeCipher : Cipher {
+    override fun encrypt(plain: ByteArray) = byteArrayOf(9) + plain.map { (it.toInt() xor 7).toByte() }
+    override fun decrypt(data: ByteArray): ByteArray {
+        require(data.isNotEmpty() && data[0] == 9.toByte())
+        return data.drop(1).map { (it.toInt() xor 7).toByte() }.toByteArray()
+    }
+}
+
+class FakeAi : AiReader {
+    var answer: suspend () -> List<AiEntry> = { error("The AI should not be asked") }
+    override suspend fun read(line: String, categories: List<Category>, today: LocalDate) = answer()
+}
+
+val TODAY: LocalDate = LocalDate.of(2026, 12, 25)
+
+/** The whole app on an in-memory database, on 25 December 2026. */
+class TestApp(private val compose: ComposeContentTestRule) {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    val ai = FakeAi()
+    val graph = AppGraph(
+        db = AppDatabase.inMemory(context),
+        prefs = context.getSharedPreferences("ui-test", Context.MODE_PRIVATE),
+        cipher = FakeCipher,
+        ai = { ai },
+        today = { TODAY },
+    )
+    val entries get() = runBlocking { graph.repo.snapshot().entries }
+
+    fun start(intro: Boolean = false) = compose.setContent { AppRoot(graph, playIntro = intro) }
+
+    fun record(line: String) = runBlocking { graph.recorder.record(line) }
+
+    fun type(line: String) = field("What did you spend or get?").performTextReplacement(line)
+
+    fun add(line: String) {
+        type(line)
+        compose.onNodeWithContentDescription("Add").performClick()
+    }
+
+    fun field(label: String): SemanticsNodeInteraction = compose.onNode(
+        hasSetTextAction() and hasContentDescription(label),
+    )
+
+    fun waitForText(text: String, substring: Boolean = false) = compose.waitUntil(5_000) {
+        compose.onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    fun waitUntilGone(text: String) = compose.waitUntil(5_000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+    }
+
+    fun waitForSpent(amount: String) = compose.waitUntil(5_000) {
+        compose.onAllNodes(hasTestTag("spent") and hasText(amount)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    fun waitFor(what: () -> Boolean) = compose.waitUntil(5_000) { what() }
+}

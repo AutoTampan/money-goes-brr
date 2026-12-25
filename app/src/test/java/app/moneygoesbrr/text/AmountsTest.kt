@@ -40,3 +40,21 @@ class AmountsTest {
         assertEquals("Rp0", formatRupiah(0))
     }
 }
+
+class ReadAmountTest {
+    @Test fun readsAWholeField() {
+        val cases = mapOf(
+            "5k" to 5_000L, " Rp15.000 " to 15_000L, "1,5jt" to 1_500_000L, "15000" to 15_000L,
+            "500" to null, "abc" to null, "abc 5k" to null, "5k 6k" to null, "" to null,
+        )
+        cases.forEach { (text, want) -> assertEquals(text, want, readAmount(text)) }
+    }
+
+    @Test fun formFieldAlsoTakesPlainRupiah() {
+        val cases = mapOf(
+            "500" to 500L, "15k" to 15_000L, "0" to null, "" to null,
+            "999999999999" to 999_999_999_999L, "1000000000000" to null,
+        )
+        cases.forEach { (text, want) -> assertEquals(text, want, readRupiahField(text)) }
+    }
+}

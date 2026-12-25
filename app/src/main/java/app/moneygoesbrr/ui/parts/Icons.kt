@@ -1,0 +1,51 @@
+package app.moneygoesbrr.ui.parts
+
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.moneygoesbrr.ui.theme.palette
+
+/** The line icons of the approved screens. */
+object Icons {
+    val Sliders = icon("M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0")
+    val Left = icon("M15 5l-7 7 7 7")
+    val Right = icon("M9 5l7 7-7 7")
+    val Up = icon("M12 19V5M6 11l6-6 6 6")
+    val Plus = icon("M12 5v14M5 12h14")
+    val Calendar = icon("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4")
+
+    val Cup = icon("M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3")
+    val Bolt = icon("M13 3L5 14h6l-1 7 8-11h-6z")
+    val Car = icon("M4 16v-4l2-5h12l2 5v4zM4 12h16M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0")
+    val Bag = icon("M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0")
+    val Heart = icon("M12 20s-7-4.500-7-10a4 4 0 0 1 7-2.500A4 4 0 0 1 19 10c0 5.500-7 10-7 10z")
+    val Ticket = icon("M4 8h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM14 8v10")
+    val Dots = icon("M6 12h.01M12 12h.01M18 12h.01")
+    val Received = icon("M12 4v13M6 11l6 6 6-6M5 20h14")
+    val Tag = icon("M4 4h8l8 8-8 8-8-8zM8 8h.01")
+
+    private fun icon(path: String): ImageVector = ImageVector.Builder(
+        defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+    ).addPath(
+        addPathNodes(path), stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f,
+        strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+    ).build()
+}
+
+@Composable
+fun LineIcon(
+    icon: ImageVector,
+    description: String? = null,
+    tint: Color = palette.ink,
+    size: Dp = 22.dp,
+    modifier: Modifier = Modifier,
+) = Icon(icon, description, modifier.size(size), tint)

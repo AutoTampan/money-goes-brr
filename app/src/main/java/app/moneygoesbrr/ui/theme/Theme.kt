@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import app.moneygoesbrr.R
 
 /** The colours of the approved screens in docs/screens. */
@@ -69,10 +70,10 @@ private val AppTypography = Typography().run {
         displayLarge.copy(fontFamily = Outfit), displayMedium.copy(fontFamily = Outfit),
         displaySmall.copy(fontFamily = Outfit), headlineLarge.copy(fontFamily = Outfit),
         headlineMedium.copy(fontFamily = Outfit), headlineSmall.copy(fontFamily = Outfit),
-        titleLarge.copy(fontFamily = Outfit), titleMedium.copy(fontFamily = Outfit),
-        titleSmall.copy(fontFamily = Outfit), bodyLarge.copy(fontFamily = Outfit),
-        bodyMedium.copy(fontFamily = Outfit), bodySmall.copy(fontFamily = Outfit),
-        labelLarge.copy(fontFamily = Outfit), labelMedium.copy(fontFamily = Outfit),
+        titleLarge.copy(fontFamily = Outfit), titleMedium.copy(fontFamily = Outfit, letterSpacing = 0.sp),
+        titleSmall.copy(fontFamily = Outfit, letterSpacing = 0.sp), bodyLarge.copy(fontFamily = Outfit, letterSpacing = 0.sp),
+        bodyMedium.copy(fontFamily = Outfit, letterSpacing = 0.sp), bodySmall.copy(fontFamily = Outfit),
+        labelLarge.copy(fontFamily = Outfit, letterSpacing = 0.sp), labelMedium.copy(fontFamily = Outfit),
         labelSmall.copy(fontFamily = Outfit),
     )
 }

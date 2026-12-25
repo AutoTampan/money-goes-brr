@@ -35,6 +35,9 @@ class MoneyRepository(
         dao.entries(month.atDay(1), month.atEndOfMonth(), categoryId)
             .map { rows -> rows.map { it.toModel() } }
 
+    fun entriesById(ids: List<Long>): Flow<List<Entry>> =
+        dao.entriesById(ids).map { rows -> rows.map { it.toModel() } }
+
     suspend fun entry(id: Long): Entry? = dao.entry(id)?.toModel()
 
     /** The category each description last had, by lower-case description. */

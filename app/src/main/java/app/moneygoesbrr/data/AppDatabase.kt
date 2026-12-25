@@ -72,6 +72,9 @@ interface MoneyDao {
     )
     fun entries(from: LocalDate, to: LocalDate, categoryId: Long?): Flow<List<EntryRow>>
 
+    @Query("SELECT * FROM entries WHERE id IN (:ids) ORDER BY id")
+    fun entriesById(ids: List<Long>): Flow<List<EntryRow>>
+
     @Query("SELECT * FROM entries ORDER BY id")
     suspend fun allEntries(): List<EntryRow>
 

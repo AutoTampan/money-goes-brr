@@ -1,27 +1,43 @@
 package app.moneygoesbrr
 
+import android.app.UiModeManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import app.moneygoesbrr.ui.theme.AppTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.moneygoesbrr.data.ThemeChoice
+import app.moneygoesbrr.ui.AppRoot
+import app.moneygoesbrr.ui.isDark
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val graph = (application as MoneyApp).graph
         setContent {
-            AppTheme {
-                Surface(Modifier.fillMaxSize()) {
-                    Box(contentAlignment = Alignment.Center) { Text("money goes brr") }
-                }
+            val choice by graph.theme.choice.collectAsStateWithLifecycle()
+            val dark = isDark(choice)
+            LaunchedEffect(dark) {
+                val style = SystemBarStyle.auto(0, 0) { dark }
+                enableEdgeToEdge(style, style)
             }
+            LaunchedEffect(choice) { rememberForNextStart(choice) }
+            AppRoot(graph)
         }
+    }
+
+    /** Lets Android draw its start screen in the chosen theme too. Older phones follow the phone's theme. */
+    private fun rememberForNextStart(choice: ThemeChoice) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        getSystemService(UiModeManager::class.java).setApplicationNightMode(when (choice) {
+            ThemeChoice.AUTO -> UiModeManager.MODE_NIGHT_AUTO
+            ThemeChoice.LIGHT -> UiModeManager.MODE_NIGHT_NO
+            ThemeChoice.DARK -> UiModeManager.MODE_NIGHT_YES
+        })
     }
 }

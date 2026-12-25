@@ -5,10 +5,12 @@ import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.ai.AiReader
 import app.moneygoesbrr.ai.checkAnswer
 import app.moneygoesbrr.data.MoneyRepository
+import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.Draft
 import app.moneygoesbrr.model.PartResult
 import app.moneygoesbrr.text.LocalParser
 import app.moneygoesbrr.text.splitLine
+import app.moneygoesbrr.text.withoutAmounts
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 
@@ -44,6 +46,28 @@ class EntryRecorder(
         }
         val checked = checkAnswer(line, answer, categories, today)
         return RecordResult.Done(save(checked.drafts), checked.asks, checked.unused)
+    }
+
+    /** Records what the person typed after "How much was …?". */
+    suspend fun answer(ask: String, amount: Long): RecordResult {
+        val today = today()
+        val categories = repo.categories().first()
+        val description = withoutAmounts(ask)
+        val line = "$description Rp$amount".trim()
+        val part = LocalParser(categories, repo.history()).parse(line, today)
+        if (part is PartResult.Ready) return RecordResult.Done(save(listOf(part.draft)), emptyList(), emptyList())
+
+        val answer = try {
+            ai.read(line, categories, today)
+        } catch (e: AiException) {
+            return RecordResult.AiFailed(e.problem)
+        }
+        // The amount is certain here, so record it even if the rest of the answer is no use.
+        val drafts = checkAnswer(line, answer, categories, today).drafts.ifEmpty {
+            val other = categories.first { it.isOther && it.direction == Direction.OUT }
+            listOf(Draft(amount, Direction.OUT, description.ifEmpty { other.name }, other.id, today))
+        }
+        return RecordResult.Done(save(drafts), emptyList(), emptyList())
     }
 
     private suspend fun save(drafts: List<Draft>): List<Long> =

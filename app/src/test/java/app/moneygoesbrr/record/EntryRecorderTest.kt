@@ -75,4 +75,25 @@ class EntryRecorderTest {
         assertEquals(1, asked.size)
         assertEquals(listOf("zorp" to 10_000L, "zorp" to 12_000L), saved())
     }
+
+    @Test fun answeringAQuestionSavesIt() {
+        val cases = listOf("parking" to "parking", "coffee 15" to "coffee", "laptop 5m" to "laptop",
+            "2 coffees" to "2 coffees")
+        cases.forEach { (ask, _) -> runBlocking { recorder.answer(ask, 500) } }
+        assertEquals(cases.map { it.second to 500L }, saved())
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test fun answeringAboutAnUnknownThingAsksTheAi() {
+        answer = { listOf(AiEntry("zorp", 5_000, "OUT", "Fun", "2026-12-25")) }
+        runBlocking { recorder.answer("zorp", 5_000) }
+        assertEquals(listOf("zorp Rp5000"), asked)
+        assertEquals(listOf("zorp" to 5_000L), saved())
+    }
+
+    @Test fun anAnswerIsSavedEvenWhenTheAiMakesNoSense() {
+        answer = { emptyList() }
+        runBlocking { recorder.answer("zorp 10k", 5_000) }
+        assertEquals(listOf("zorp" to 5_000L), saved())
+    }
 }

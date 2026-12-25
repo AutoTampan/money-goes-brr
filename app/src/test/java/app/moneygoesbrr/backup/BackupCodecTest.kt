@@ -1,0 +1,43 @@
+package app.moneygoesbrr.backup
+
+import app.moneygoesbrr.model.Direction.IN
+import app.moneygoesbrr.model.Direction.OUT
+import app.moneygoesbrr.model.Entry
+import app.moneygoesbrr.model.Snapshot
+import app.moneygoesbrr.testCategories
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class BackupCodecTest {
+    private val entry = Entry(1, 15_000, OUT, "coffee \"besar\"", 1, LocalDate.of(2026, 12, 25), 123)
+    private val snapshot = Snapshot(testCategories, listOf(entry, Entry(2, 6_000_000, IN, "pay", 8, LocalDate.of(2026, 12, 1), 5)))
+    private val good = BackupCodec.encode(snapshot)
+
+    private fun refuses(text: String) {
+        assertThrows(text.take(200), BadBackupException::class.java) { BackupCodec.decode(text) }
+    }
+    private fun refuses(snapshot: Snapshot) = refuses(BackupCodec.encode(snapshot))
+
+    @Test fun roundTrip() = assertEquals(snapshot, BackupCodec.decode(good))
+
+    @Test fun refusesOtherFiles() {
+        listOf("", "{}", "[]", "hello", good.take(good.length / 2),
+            good.replace("money goes brr", "other app"),
+            good.replace(Regex(""""version":\s*1"""), "\"version\": 2")).forEach(::refuses)
+    }
+
+    @Test fun refusesRecordsThatDoNotFit() {
+        refuses(snapshot.copy(categories = testCategories.filter { it.id != 7L }))
+        refuses(snapshot.copy(categories = testCategories.filter { it.id != 9L }))
+        refuses(snapshot.copy(categories = testCategories + testCategories[0]))
+        refuses(snapshot.copy(categories = testCategories + testCategories[0].copy(id = 50)))
+        refuses(snapshot.copy(entries = listOf(entry, entry)))
+        refuses(snapshot.copy(entries = listOf(entry.copy(categoryId = 99))))
+        refuses(snapshot.copy(entries = listOf(entry.copy(categoryId = 8))))
+        refuses(snapshot.copy(entries = listOf(entry.copy(amount = 0))))
+        refuses(snapshot.copy(entries = listOf(entry.copy(amount = 1_000_000_000_000))))
+        refuses(good.replace("2026-12-25", "2026-13-45"))
+    }
+}

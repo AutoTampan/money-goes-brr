@@ -44,3 +44,23 @@ fun formatRupiah(amount: Long): String = "Rp" + groupThousands(amount)
 
 fun groupThousands(amount: Long): String =
     amount.toString().reversed().chunked(3).joinToString(".").reversed()
+
+/** Reads a field that should hold one amount and nothing else, such as `5k`. */
+fun readAmount(text: String): Long? {
+    val clean = text.trim()
+    return findAmounts(clean).singleOrNull()?.takeIf { it.range == clean.indices }?.value
+}
+
+/** Like [readAmount], but plain digits are rupiah too, so `500` is Rp500. */
+fun readRupiahField(text: String): Long? {
+    val clean = text.trim()
+    if (PLAIN.matches(clean)) return clean.toLongOrNull()?.takeIf { it in 1..MAX_AMOUNT }
+    return readAmount(clean)
+}
+
+private val TRAILING_NUMBER = Regex("""(?:^|\s+)\d[\d.,]*\p{L}{0,4}$""")
+
+/** Removes amounts, and the unclear number in "coffee 15", from a description. */
+fun withoutAmounts(text: String): String =
+    findAmounts(text).asReversed().fold(text) { rest, match -> rest.replaceRange(match.range, " ") }
+        .trim().replace(TRAILING_NUMBER, "").replace(Regex("""\s+"""), " ").trim()
