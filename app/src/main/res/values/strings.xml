@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">money goes brr</string>
+    <!-- The name under the icon. -->
+    <string name="launcher_name">MGB</string>
 </resources>
