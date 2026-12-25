@@ -80,6 +80,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         }
         .stateIn(viewModelScope, WhileSubscribed(5_000), null)
 
+    val updater = graph.updater
     val hidden = graph.choices.hidden
     val alert: StateFlow<Alert?> = month
         .flatMapLatest { month -> combine(totals, graph.choices.closedAlerts(month)) { totals, closed ->

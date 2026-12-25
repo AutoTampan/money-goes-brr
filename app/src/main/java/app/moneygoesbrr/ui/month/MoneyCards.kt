@@ -43,7 +43,7 @@ private val outside = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
 
 /** Keeps showing the last value while its card shrinks away. */
 @Composable
-private fun <T : Any> lastOf(value: T?): T? {
+internal fun <T : Any> lastOf(value: T?): T? {
     var last by remember { mutableStateOf(value) }
     if (value != null && value != last) last = value
     return value ?: last

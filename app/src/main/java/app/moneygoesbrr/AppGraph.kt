@@ -3,6 +3,9 @@ package app.moneygoesbrr
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
+import android.os.SystemClock
+import androidx.core.content.pm.PackageInfoCompat
 import app.moneygoesbrr.ai.AiReader
 import app.moneygoesbrr.ai.GeminiClient
 import app.moneygoesbrr.data.AppDatabase
@@ -13,8 +16,13 @@ import app.moneygoesbrr.data.KeystoreCipher
 import app.moneygoesbrr.data.MoneyRepository
 import app.moneygoesbrr.data.ThemeStorage
 import app.moneygoesbrr.record.EntryRecorder
+import app.moneygoesbrr.update.AndroidInstaller
+import app.moneygoesbrr.update.UpdateClient
+import app.moneygoesbrr.update.Updater
+import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.MainScope
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
@@ -25,6 +33,9 @@ class AppGraph(
     cipher: Cipher,
     ai: (KeyStorage) -> AiReader,
     val today: () -> LocalDate,
+    val updater: Updater,
+    /** The version people see, such as 1.2. */
+    val version: String,
 ) {
     val repo = MoneyRepository(db)
     val keys = KeyStorage(prefs, cipher)
@@ -49,6 +60,29 @@ class MoneyApp : Application() {
                 )
             },
             today = LocalDate::now,
+            updater = updater(),
+            version = packageInfo.versionName.orEmpty(),
         )
+    }
+
+    private val packageInfo get() = packageManager.getPackageInfo(packageName, 0)
+
+    private fun updater(): Updater {
+        // A test build is signed with another key, so Android would refuse the update.
+        val testBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+        return Updater(
+            source = if (testBuild) null else UpdateClient(http, UPDATES.toHttpUrl()),
+            installer = AndroidInstaller(this),
+            installed = PackageInfoCompat.getLongVersionCode(packageInfo),
+            file = File(cacheDir, "update.apk"),
+            scope = MainScope(),
+            clock = SystemClock::elapsedRealtime,
+        )
+    }
+
+    private companion object {
+        /** Installed apps look here, so it can't move. */
+        const val UPDATES = "https://raw.githubusercontent.com/AutoTampan/money-goes-brr/main/updates/"
     }
 }
