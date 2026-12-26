@@ -189,7 +189,7 @@ private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
             MonthScreen(
                 viewModel { MonthViewModel(graph, createSavedStateHandle()) },
                 viewModel { AdviceViewModel(graph, createSavedStateHandle()) }, viewModel { PlanViewModel(graph) },
-                viewModel { EntriesViewModel(graph, YearMonth.from(graph.today())) }, nav::open,
+                viewModel { EntriesViewModel(graph, YearMonth.from(graph.today())) }, nav::open, show,
             )
         }
         composable<Route.Entries> { entry ->

@@ -5,12 +5,14 @@ import androidx.lifecycle.viewModelScope
 import app.moneygoesbrr.AppGraph
 import app.moneygoesbrr.data.GoalException
 import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.model.MoveDraft
 import app.moneygoesbrr.model.PartProgress
 import app.moneygoesbrr.model.Pay
 import app.moneygoesbrr.model.PlanPart
 import app.moneygoesbrr.model.PlanState
 import app.moneygoesbrr.model.runningLow
+import app.moneygoesbrr.ui.Message
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +49,19 @@ class PlanViewModel(private val graph: AppGraph) : ViewModel() {
     fun refreshToday() { today.value = graph.today() }
 
     fun notNow(pay: Pay) = graph.choices.setSkippedPlan(pay.from)
+
+    /** Records [entry] as the salary, so the plan finds it. */
+    fun useAsSalary(entry: Entry, show: (Message) -> Unit) {
+        val category = page.value?.state?.salaryCategory ?: return
+        val repo = graph.repo
+        viewModelScope.launch {
+            val now = repo.entry(entry.id) ?: return@launch
+            repo.update(now.copy(categoryId = category))
+            show(Message("${now.description} is your salary now", "Undo") {
+                repo.entry(now.id)?.let { repo.update(it.copy(categoryId = now.categoryId)) }
+            })
+        }
+    }
 
     /** Puts what is still missing from [part] into its goal. */
     fun putIn(part: PlanPart) {

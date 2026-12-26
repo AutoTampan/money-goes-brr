@@ -162,9 +162,9 @@ interface MoneyDao {
 @Database(
     entities = [CategoryRow::class, EntryRow::class, MoneyRow::class, GoalRow::class, MoveRow::class, RepeatRow::class,
         ChatRow::class, ChatNotesRow::class, PlanRow::class],
-    version = 6,
+    version = 7,
     autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5),
-        AutoMigration(5, 6)],
+        AutoMigration(5, 6), AutoMigration(6, 7)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {

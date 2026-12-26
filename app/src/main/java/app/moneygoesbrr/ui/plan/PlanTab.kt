@@ -24,13 +24,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.moneygoesbrr.model.Category
+import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.model.PartProgress
 import app.moneygoesbrr.model.Pay
 import app.moneygoesbrr.model.PlanPart
 import app.moneygoesbrr.model.PlanProgress
+import app.moneygoesbrr.model.PlanState
 import app.moneygoesbrr.text.formatRupiah
+import app.moneygoesbrr.ui.Message
 import app.moneygoesbrr.ui.Route
 import app.moneygoesbrr.ui.parts.Card
+import app.moneygoesbrr.ui.parts.EntryRow
 import app.moneygoesbrr.ui.parts.Heading
 import app.moneygoesbrr.ui.parts.MoneyText
 import app.moneygoesbrr.ui.parts.PillButton
@@ -85,7 +89,8 @@ fun PlanCard(page: PlanPage, open: (Route) -> Unit, onSee: () -> Unit, onNotNow:
     Card(color = palette.raised, padding = PaddingValues(16.dp)) {
         Heading("Divide your salary?")
         MoneyText(
-            "${formatRupiah(pay.amount)} came in${if (pay.from == page.today) " today" else ""}. " +
+            if (page.state.gone.total > 0) "${formatRupiah(page.state.toDivide)} of your salary is left. Plan what it’s for until ${pay.until.short()}."
+            else "${formatRupiah(pay.amount)} came in${if (pay.from == page.today) " today" else ""}. " +
                 "Plan what it’s for until ${pay.until.short()}.",
             Modifier.padding(top = 2.dp, bottom = 12.dp), color = palette.ink.copy(alpha = 0.8f),
         )
@@ -96,8 +101,8 @@ fun PlanCard(page: PlanPage, open: (Route) -> Unit, onSee: () -> Unit, onNotNow:
     }
 }
 
-/** Whether Home shows [PlanCard]. A salary that isn't recorded yet only has its button on the Plan page. */
-val PlanPage.onHome: Boolean get() = state.now != null || state.pay?.arrived == true && !skipped
+/** Whether Home shows [PlanCard]. A salary that isn't recorded yet, or is all spent, is only on the Plan page. */
+val PlanPage.onHome: Boolean get() = state.now != null || state.pay?.arrived == true && state.toDivide > 0 && !skipped
 
 private fun leftOrOver(left: Long) = if (left < 0) "${formatRupiah(-left)} over" else "${formatRupiah(left)} left"
 
@@ -108,10 +113,16 @@ private fun lowText(low: PartProgress) = when {
 }
 
 @Composable
-fun PlanTab(model: PlanViewModel, page: PlanPage, open: (Route) -> Unit) {
+fun PlanTab(model: PlanViewModel, page: PlanPage, open: (Route) -> Unit, show: (Message) -> Unit) {
     val now = page.state.now
     if (now == null) {
-        Box(Modifier.padding(16.dp)) { Start(page.state.pay, page.state.last != null, open) }
+        val maybe = page.state.maybeSalary
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            if (maybe.isNotEmpty()) PickSalary(maybe, page.categories) { model.useAsSalary(it, show) }
+            if (maybe.isNotEmpty() && page.state.pay == null) {
+                PillButton("My salary isn’t here", { open(Route.RepeatForm()) }, Modifier.fillMaxWidth())
+            } else Start(page.state, open)
+        }
         return
     }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 12.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
@@ -125,24 +136,44 @@ fun PlanTab(model: PlanViewModel, page: PlanPage, open: (Route) -> Unit) {
         SpendingParts(now, page)
         val saving = now.parts.filter { it.part.saving }
         if (saving.isNotEmpty()) PartList(saving.map { progress -> { SavingRow(progress, model, open) } })
+        val gone = now.gone.total
+        if (gone > 0) PartList(listOf { SumRow("Before this plan", formatRupiah(gone), "Already used from this salary") })
+    }
+}
+
+/** Money that came in, for when none of it is recorded as the salary. */
+@Composable
+private fun PickSalary(entries: List<Entry>, categories: List<Category>, onPick: (Entry) -> Unit) = Card(padding = PaddingValues(16.dp)) {
+    Heading("Which one is your salary?")
+    Text("Tap the money that you want to divide.", Modifier.padding(bottom = 6.dp), color = palette.muted)
+    entries.forEach { entry ->
+        categories.find { it.id == entry.categoryId }?.let { EntryRow(entry, it, { onPick(entry) }, note = entry.date.short()) }
     }
 }
 
 /** What to do when the salary isn't divided. */
 @Composable
-private fun Start(pay: Pay?, again: Boolean, open: (Route) -> Unit) = Card(color = palette.raised, padding = PaddingValues(16.dp)) {
-    Heading("Divide your salary")
+private fun Start(state: PlanState, open: (Route) -> Unit) = Card(color = palette.raised, padding = PaddingValues(16.dp)) {
+    val pay = state.pay
+    val gone = state.gone.total
+    val allSpent = pay != null && state.toDivide <= 0
+    Heading(if (allSpent) "This salary is all spent" else "Divide your salary")
     MoneyText(
         when {
+            allSpent -> "${formatRupiah(gone)} is already used since ${pay.from.short()}, and your salary was " +
+                "${formatRupiah(pay.amount)}. You can divide the next one when it comes in."
+            pay != null && gone > 0 -> "${formatRupiah(pay.amount)} ${if (pay.arrived) "came in on" else "since"} ${pay.from.short()}, and " +
+                "${formatRupiah(gone)} is already used. Plan what the other ${formatRupiah(state.toDivide)} is for, until ${pay.until.short()}."
             pay == null -> "Give each part of your salary a purpose, and see what is left of it during the month. First add your " +
                 "salary as repeating money."
             !pay.arrived -> "Plan what your ${formatRupiah(pay.amount)} is for, until ${pay.until.short()}."
             else -> "${formatRupiah(pay.amount)} came in on ${pay.from.short()}. Plan what it’s for until ${pay.until.short()}."
         },
-        Modifier.padding(top = 2.dp, bottom = 12.dp), color = palette.ink.copy(alpha = 0.8f),
+        Modifier.padding(top = 2.dp, bottom = if (allSpent) 0.dp else 12.dp), color = palette.ink.copy(alpha = 0.8f),
     )
+    if (allSpent) return@Card
     if (pay == null) PillButton("Add your salary", { open(Route.RepeatForm()) }, Modifier.fillMaxWidth(), strong = true)
-    else PillButton(if (again) "See how the last one went" else "Divide it", { open(Route.Divide) }, Modifier.fillMaxWidth(), strong = true)
+    else PillButton(if (state.last != null) "See how the last one went" else "Divide it", { open(Route.Divide) }, Modifier.fillMaxWidth(), strong = true)
 }
 
 @Composable
@@ -158,10 +189,10 @@ private fun SpendingParts(now: PlanProgress, page: PlanPage) = PartList(buildLis
             )
         }
     }
-    if (now.plan.free > 0 || now.freeUsed > 0) add {
+    if (now.free != 0L || now.freeUsed > 0) add {
         SpendingRow(
-            "Kept free", Free, now.freeUsed, now.plan.free,
-            if (now.freeUsed > 0) "${formatRupiah(now.freeUsed)} of ${formatRupiah(now.plan.free)} spent" else "For spending that fits no other part",
+            "Kept free", Free, now.freeUsed, now.free,
+            if (now.freeUsed > 0) "${formatRupiah(now.freeUsed)} of ${formatRupiah(now.free.coerceAtLeast(0))} spent" else "For spending that fits no other part",
             now.freeLeft < 0,
         )
     }
@@ -199,6 +230,16 @@ private fun SavingRow(progress: PartProgress, model: PlanViewModel, open: (Route
 }
 
 internal val app.moneygoesbrr.ui.theme.Palette.track: Color get() = if (dark) Color(0xFF43494F) else raised
+
+/** An amount without a part of its own. */
+@Composable
+internal fun SumRow(name: String, amount: String, note: String, color: Color = palette.ink) = Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Text(name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+        MoneyText(amount, color = color, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+    MoneyText(note, color = palette.muted, fontSize = 14.sp)
+}
 
 /** Rows in one card, with a thin line between them. */
 @Composable

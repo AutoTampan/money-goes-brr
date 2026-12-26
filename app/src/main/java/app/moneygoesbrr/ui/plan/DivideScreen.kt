@@ -114,7 +114,8 @@ fun DivideScreen(model: DivideViewModel, open: (Route) -> Unit, back: () -> Unit
             return@Column
         }
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.padding(horizontal = 4.dp)) {
+            if (facts.gone.total > 0) SalaryCard(facts)
+            else Column(Modifier.padding(horizontal = 4.dp)) {
                 Text("Salary", color = palette.muted)
                 MoneyText(formatRupiah(facts.pay.amount), fontSize = 34.sp, maxLines = 1)
             }
@@ -176,7 +177,7 @@ fun DivideScreen(model: DivideViewModel, open: (Route) -> Unit, back: () -> Unit
     )
     if (model.needsConsent) QuestionDialog(
         "Let Gemini plan your salary?",
-        "To make a plan, Google’s Gemini gets your salary, your repeating bills, what you usually spend in each category, your " +
+        "To make a plan, Google’s Gemini gets your salary, what you already spent from it, your repeating bills, what you usually spend in each category, your " +
             "saving goals, how your last plan went, and what you type here. On the free plan, Google can use what it gets to " +
             "improve its products.",
         "OK, plan it", model::agree, model::refuse,
@@ -198,6 +199,21 @@ private fun KeyCard(onAdd: () -> Unit) = Card(padding = PaddingValues(start = 16
         TextAction("Add key", onAdd)
     }
     Text("With your own Gemini key, the AI plans from your bills, spending and goals.", color = palette.muted, fontSize = 15.sp)
+}
+
+/** The salary, without what is already gone from it. */
+@Composable
+private fun SalaryCard(facts: DivideFacts) {
+    val (pay, gone) = facts.pay to facts.gone
+    val spent = gone.spent.entries.sortedByDescending { it.value }.mapNotNull { (id, amount) ->
+        facts.categories.find { it.id == id }?.let { "${it.name} ${formatRupiah(amount)}" }
+    }
+    val saved = listOfNotNull("Goals ${formatRupiah(gone.saved)}".takeIf { gone.saved > 0 })
+    PartList(listOf(
+        { SumRow("Salary", formatRupiah(pay.amount), if (pay.arrived) "Came in on ${pay.from.short()}" else "Your usual amount") },
+        { SumRow(if (gone.saved > 0) "Already used" else "Already spent", "-${formatRupiah(gone.total)}", (spent + saved).joinToString()) },
+        { SumRow("Left to divide", formatRupiah(facts.toDivide.coerceAtLeast(0)), "Until ${pay.until.short()}", palette.good) },
+    ))
 }
 
 @Composable
@@ -227,7 +243,7 @@ private fun partRows(
         }
     }
     val free = model.free
-    val before = draft.before?.let { facts.pay.amount - it.total }
+    val before = draft.before?.let { facts.toDivide - it.total }
     if (free > 0 || draft.parts.isEmpty()) add {
         val changed = before != null && before != free
         PartRow(

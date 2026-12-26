@@ -136,6 +136,50 @@ class PlanScreenTest {
         compose.onNodeWithText("Divide your salary?").assertDoesNotExist()
     }
 
+    private fun already(spent: Long) = runBlocking {
+        val first = LocalDate.of(2026, 12, 1)
+        repo.add(listOf(
+            Draft(2_000_000, Direction.IN, "masuk", runBlocking { repo.categories().first().first { it.isOther && it.direction == Direction.IN }.id }, first),
+            Draft(spent, Direction.OUT, "bensin", id("Transport"), first.plusDays(9)),
+        ))
+        app.start()
+        app.waitForText("Plan")
+        tap("Plan")
+        app.waitForText("Which one is your salary?")
+        tap("masuk")
+    }
+
+    @Test fun aSalaryThatIsPartlySpentCanBeDivided() {
+        already(1_300_000)
+        app.waitForText("masuk is your salary now")
+        app.waitForText("Divide it")
+        tap("Divide it")
+        app.waitForText("Transport Rp1.300.000")
+        app.waitForText("Left to divide")
+        app.waitForText("Rp700.000")
+        app.waitForText("Needs, 50%")
+        app.waitForText("Tap a part to change it. All of it is divided.")
+        tap("Use this plan")
+        app.waitForText("Before this plan")
+        app.waitForText("Left until 1 January")
+        app.waitForText("Rp0 of Rp350.000 spent")
+        app.record("bensin 50k")
+        app.waitForText("Rp50.000 of Rp350.000 spent")
+        // Changing the plan later still leaves out only what was spent before it.
+        tap("Edit")
+        app.waitForText("Left to divide")
+        tap("Save")
+        app.waitForText("Rp50.000 of Rp350.000 spent")
+    }
+
+    @Test fun theWrongSalaryCanBeUndone() {
+        already(2_000_000)
+        app.waitForText("This salary is all spent")
+        compose.onNodeWithText("Divide it").assertDoesNotExist()
+        tap("Undo")
+        app.waitForText("Which one is your salary?")
+    }
+
     @Test fun withoutASalaryItAsksForOne() {
         app.start()
         app.waitForText("Plan")

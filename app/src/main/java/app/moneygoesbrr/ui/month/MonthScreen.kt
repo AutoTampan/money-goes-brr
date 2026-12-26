@@ -78,6 +78,7 @@ import app.moneygoesbrr.model.MonthSummary
 import app.moneygoesbrr.text.formatRupiah
 import app.moneygoesbrr.text.groupThousands
 import app.moneygoesbrr.text.readAmount
+import app.moneygoesbrr.ui.Message
 import app.moneygoesbrr.ui.Route
 import app.moneygoesbrr.ui.advice.AdviceChat
 import app.moneygoesbrr.ui.advice.ConsentDialog
@@ -127,6 +128,7 @@ private val nothing = MonthSummary(0, 0, emptyList())
 @Composable
 fun MonthScreen(
     model: MonthViewModel, advice: AdviceViewModel, plan: PlanViewModel, history: EntriesViewModel, open: (Route) -> Unit,
+    show: (Message) -> Unit,
 ) {
     val month by model.month.collectAsStateWithLifecycle()
     val totals by model.totals.collectAsStateWithLifecycle()
@@ -182,7 +184,7 @@ fun MonthScreen(
         TopBar(tab, hidden, model::toggleHidden) { open(Route.Settings) }
         if (tab == Tab.ADVICE) AdviceChat(advice, model.today, Modifier.weight(1f))
         else if (tab == Tab.HISTORY) HistoryTab(history, open, Modifier.weight(1f))
-        else if (tab == Tab.PLAN) Column(Modifier.weight(1f).verticalScroll(scroll)) { planPage?.let { PlanTab(plan, it, open) } }
+        else if (tab == Tab.PLAN) Column(Modifier.weight(1f).verticalScroll(scroll)) { planPage?.let { PlanTab(plan, it, open, show) } }
         else Column(Modifier.weight(1f).verticalScroll(scroll)) {
             if (tab == Tab.HOME) {
                 val canSet = totals?.isCurrent == true

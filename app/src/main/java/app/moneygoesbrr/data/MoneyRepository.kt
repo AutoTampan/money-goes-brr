@@ -21,6 +21,7 @@ import app.moneygoesbrr.model.Total
 import app.moneygoesbrr.model.following
 import app.moneygoesbrr.model.nextTime
 import app.moneygoesbrr.model.planState
+import app.moneygoesbrr.model.total
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -255,9 +256,12 @@ class MoneyRepository(
         )
     }
 
+    /** The time to give a plan that leaves out everything recorded so far. */
+    fun now(): Long = clock()
+
     /** Saves a plan, in place of one that starts on the same day. */
     suspend fun savePlan(plan: SalaryPlan) {
-        require(plan.from < plan.until && plan.free >= 0) { "The parts don't fit" }
+        require(plan.from < plan.until && plan.parts.total <= plan.salary) { "The parts don't fit" }
         planDao.setPlans(listOf(plan.toRow()))
     }
 
@@ -366,5 +370,5 @@ private fun RepeatRow.toModel() = Repeat(id, amount, direction, description, cat
 private fun Repeat.toRow() = RepeatRow(id, amount, direction, description, categoryId, day, next)
 private fun GoalRow.toModel() = Goal(id, name, target, month, closed)
 private fun MoveRow.toModel() = GoalMove(id, goalId, amount, day, at, bought)
-private fun PlanRow.toModel() = SalaryPlan(fromDay, untilDay, salary, parts)
-private fun SalaryPlan.toRow() = PlanRow(from, until, salary, parts)
+private fun PlanRow.toModel() = SalaryPlan(fromDay, untilDay, salary, parts, startedAt)
+private fun SalaryPlan.toRow() = PlanRow(from, until, salary, parts, startedAt)

@@ -40,7 +40,7 @@ class BackupCodecTest {
 
     @Test fun readsBackupsFromVersionOne() {
         // Exactly what 1.0 wrote: version 1, and no total.
-        val old = good.replace(Regex(""""version":\s*6"""), "\"version\": 1").replace(Regex(""",\s*"(total|fromGoal|goals|moves|repeats|chat|plans)":\s*(null|0|\[\])"""), "")
+        val old = good.replace(Regex(""""version":\s*7"""), "\"version\": 1").replace(Regex(""",\s*"(total|fromGoal|goals|moves|repeats|chat|plans)":\s*(null|0|\[\])"""), "")
         assertEquals(false, Regex("total|oal|moves|repeats").containsMatchIn(old))
         assertEquals(snapshot, BackupCodec.decode(old))
     }
@@ -87,7 +87,7 @@ class BackupCodecTest {
         val from = LocalDate.of(2026, 12, 25)
         val plan = SalaryPlan(from, from.plusMonths(1), 5_000_000, listOf(
             PlanPart("Fun", 300_000, setOf(6), why = "Less."), PlanPart("Saving", 1_000_000, saving = true),
-        ))
+        ), startedAt = 7)
         val withPlan = snapshot.copy(plans = listOf(plan))
         assertEquals(withPlan, BackupCodec.decode(BackupCodec.encode(withPlan)))
         refuses(snapshot.copy(plans = listOf(plan, plan)))
@@ -99,7 +99,7 @@ class BackupCodecTest {
     @Test fun refusesOtherFiles() {
         listOf("", "{}", "[]", "hello", good.take(good.length / 2),
             good.replace("money goes brr", "other app"),
-            good.replace(Regex(""""version":\s*6"""), "\"version\": 7")).forEach(::refuses)
+            good.replace(Regex(""""version":\s*7"""), "\"version\": 8")).forEach(::refuses)
     }
 
     @Test fun refusesRecordsThatDoNotFit() {

@@ -10,6 +10,7 @@ import app.moneygoesbrr.data.MoneyRepository
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.Entry
+import app.moneygoesbrr.model.Gone
 import app.moneygoesbrr.model.GoalProgress
 import app.moneygoesbrr.model.MAX_AMOUNT
 import app.moneygoesbrr.model.Pay
@@ -38,21 +39,22 @@ data class PlanChange(val text: String, val parts: List<PlanPart>, val earlier: 
 
 data class SuggestedPlan(val parts: List<PlanPart>, val message: String)
 
-/** Lets Gemini divide a salary. It saves nothing, and the parts it gives always fit in the salary. */
+/** Lets Gemini divide a salary, without what is [Gone] from it. It saves nothing, and the parts it gives always fit. */
 class SalaryPlanner(private val repo: MoneyRepository, private val ai: AiReader, private val today: () -> LocalDate) {
 
     /** Throws [AiException] when there is no usable plan. */
-    suspend fun plan(pay: Pay, last: PlanProgress?, change: PlanChange? = null): SuggestedPlan {
+    suspend fun plan(pay: Pay, last: PlanProgress?, change: PlanChange? = null, gone: Gone = Gone()): SuggestedPlan {
         val day = today()
+        val left = pay.copy(amount = pay.amount - gone.total)
         val snapshot = repo.snapshot()
         val categories = snapshot.categories.filter { it.direction == Direction.OUT }
         val goals = repo.goals().first()
-        var facts = planFacts(day, pay, last, change, categories, goals, snapshot.repeats, snapshot.entries)
+        var facts = planFacts(day, left, gone, last, change, categories, goals, snapshot.repeats, snapshot.entries)
         repeat(TRIES) {
             val answer = ai.divide(facts)
             val parts = checkParts(answer, categories, goals)
-            val over = parts.total - pay.amount
-            if (parts.isNotEmpty() && over <= 0) return checked(answer, parts, pay, change, facts)
+            val over = parts.total - left.amount
+            if (parts.isNotEmpty() && over <= 0) return checked(answer, parts, left, change, facts)
             facts = JsonObject(facts + ("problem" to JsonPrimitive(
                 if (parts.isEmpty()) "There was no part with an amount and a known category."
                 else "The parts were ${formatRupiah(over)} more than the salary.",
@@ -102,7 +104,7 @@ fun checkParts(answer: AiPlan, categories: List<Category>, goals: List<GoalProgr
 private const val MOST_LETTERS = 40
 
 private fun planFacts(
-    today: LocalDate, pay: Pay, last: PlanProgress?, change: PlanChange?, categories: List<Category>,
+    today: LocalDate, pay: Pay, gone: Gone, last: PlanProgress?, change: PlanChange?, categories: List<Category>,
     goals: List<GoalProgress>, repeats: List<Repeat>, entries: List<Entry>,
 ): JsonObject = buildJsonObject {
     put("today", "$today")
@@ -111,6 +113,13 @@ private fun planFacts(
     put("next_salary", "${pay.until}")
     putJsonArray("categories") { categories.forEach { add(it.name) } }
     fun name(id: Long) = categories.find { it.id == id }?.name
+    if (gone.total > 0) {
+        put("days_left", ChronoUnit.DAYS.between(today, pay.until))
+        putJsonObject("already_spent") {
+            gone.spent.forEach { (id, amount) -> name(id)?.let { put(it, formatRupiah(amount)) } }
+            if (gone.saved > 0) put("put into goals", formatRupiah(gone.saved))
+        }
+    }
     putJsonArray("bills_every_month") {
         repeats.filter { it.direction == Direction.OUT }.forEach {
             addJsonObject {
@@ -146,7 +155,7 @@ private fun planFacts(
                 }
             }
         }
-        put("kept_free", formatRupiah(last.plan.free))
+        put("kept_free", formatRupiah(last.free))
         put("spent_from_kept_free", formatRupiah(last.freeUsed))
     }
     if (change != null) {
