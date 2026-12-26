@@ -216,7 +216,33 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
         saving = true
         viewModelScope.launch {
             graph.repo.savePlan(SalaryPlan(pay.from, pay.until, pay.amount, parts))
+            graph.choices.setPlanAsks(true)
             done()
+        }
+    }
+
+    /** Deletes the plan in use, and gives it as it was saved. Everything recorded stays. */
+    fun delete(done: (SalaryPlan) -> Unit) {
+        if (saving) return
+        saving = true
+        asking?.cancel()
+        viewModelScope.launch {
+            val plan = graph.repo.planState(graph.today()).first().now?.plan
+            if (plan != null) {
+                graph.repo.deletePlan(plan)
+                graph.choices.setPlanAsks(false)
+                done(plan)
+            }
+            saving = false
+        }
+    }
+
+    /** Called from the Undo message, after this page is gone. */
+    fun undoDelete(plan: SalaryPlan): suspend () -> Unit {
+        val graph = graph
+        return {
+            graph.repo.savePlan(plan)
+            graph.choices.setPlanAsks(true)
         }
     }
 

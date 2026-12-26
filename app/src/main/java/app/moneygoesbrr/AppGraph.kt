@@ -106,6 +106,7 @@ class AppGraph(
         repo.deleteAll()
         choices.forgetClosedAlerts()
         choices.setSkippedPlan(null)
+        choices.setPlanAsks(true)
         resetCount.value++
     }
 }

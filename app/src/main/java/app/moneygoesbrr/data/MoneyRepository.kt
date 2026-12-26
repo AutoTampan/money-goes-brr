@@ -261,6 +261,9 @@ class MoneyRepository(
         planDao.setPlans(listOf(plan.toRow()))
     }
 
+    /** Deletes only the plan. Entries, repeats and what is in goals stay. */
+    suspend fun deletePlan(plan: SalaryPlan) = planDao.deletePlan(plan.from)
+
     suspend fun addCategory(name: String, direction: Direction) = db.withTransaction {
         val clean = checkName(name, direction, exceptId = null)
         dao.insertCategories(listOf(CategoryRow(0, clean, direction, false, null)))

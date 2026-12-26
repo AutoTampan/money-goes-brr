@@ -26,6 +26,9 @@ interface PlanDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setPlans(plans: List<PlanRow>)
 
+    @Query("DELETE FROM plans WHERE fromDay = :from")
+    suspend fun deletePlan(from: LocalDate)
+
     @Query("DELETE FROM plans")
     suspend fun deleteAllPlans()
 }

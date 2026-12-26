@@ -224,7 +224,7 @@ private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
         composable<Route.Categories> { CategoriesScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
         composable<Route.GeminiKey> { GeminiKeyScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
         composable<Route.Records> { RecordsScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
-        composable<Route.Divide> { DivideScreen(viewModel { DivideViewModel(graph, createSavedStateHandle()) }, nav::open, nav::back) }
+        composable<Route.Divide> { DivideScreen(viewModel { DivideViewModel(graph, createSavedStateHandle()) }, nav::open, nav::back, show) }
         composable<Route.Repeats> { RepeatsScreen(viewModel { RepeatsViewModel(graph) }, nav::open, nav::back) }
         composable<Route.RepeatForm> { entry ->
             val id = entry.toRoute<Route.RepeatForm>().id

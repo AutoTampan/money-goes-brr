@@ -107,6 +107,35 @@ class PlanScreenTest {
         app.waitForText("Needs, 50%")
     }
 
+    @Test fun aPlanCanBeDeletedAndComeBack() {
+        salary()
+        runBlocking {
+            repo.savePlan(SalaryPlan(TODAY, TODAY.plusMonths(1), 5_000_000, listOf(PlanPart("Fun", 300_000, setOf(id("Fun"))))))
+        }
+        app.start()
+        app.waitForText("Plan")
+        fun delete() {
+            tap("Edit")
+            app.waitForText("Delete plan")
+            tap("Delete plan")
+            app.waitForText("Delete this plan?")
+            tap("Delete")
+            app.waitForText("Divide it") // The Plan page still offers one.
+        }
+        tap("Plan")
+        app.waitForText("Edit")
+        delete()
+        assertEquals(0, plans.size)
+        assertEquals(1, app.entries.size)
+        tap("Undo")
+        app.waitForText("Edit")
+        assertEquals(1, plans.size)
+        delete()
+        compose.onNodeWithContentDescription("Home").performClick()
+        app.waitForText("Latest")
+        compose.onNodeWithText("Divide your salary?").assertDoesNotExist()
+    }
+
     @Test fun withoutASalaryItAsksForOne() {
         app.start()
         app.waitForText("Plan")

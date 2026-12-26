@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** [low] is the part to warn about, and [skipped] means the person tapped "Not now" for this salary. */
+/** [low] is the part to warn about, and [skipped] means that Home doesn't ask to divide this salary. */
 data class PlanPage(
     val today: LocalDate, val state: PlanState, val categories: List<Category>, val low: PartProgress?, val skipped: Boolean,
 )
@@ -35,10 +35,10 @@ class PlanViewModel(private val graph: AppGraph) : ViewModel() {
 
     /** Null until loaded. */
     val page: StateFlow<PlanPage?> = today.flatMapLatest { day ->
-        combine(graph.repo.planState(day), graph.repo.categories(), graph.choices.skippedPlan) { state, categories, skipped ->
+        combine(graph.repo.planState(day), graph.repo.categories(), graph.choices.skippedPlan, graph.choices.planAsks) { state, categories, skipped, asks ->
             PlanPage(
                 day, state, categories, state.now?.let { runningLow(it, day, categories) },
-                skipped != null && skipped == state.pay?.from.toString(),
+                !asks || skipped != null && skipped == state.pay?.from.toString(),
             )
         }
     }.stateIn(viewModelScope, WhileSubscribed(5_000), null)
