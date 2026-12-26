@@ -62,6 +62,9 @@ import app.moneygoesbrr.ui.intro.Intro
 import app.moneygoesbrr.ui.month.MonthScreen
 import app.moneygoesbrr.ui.month.MonthViewModel
 import app.moneygoesbrr.ui.parts.LocalAmountsHidden
+import app.moneygoesbrr.ui.plan.DivideScreen
+import app.moneygoesbrr.ui.plan.DivideViewModel
+import app.moneygoesbrr.ui.plan.PlanViewModel
 import app.moneygoesbrr.ui.repeats.RepeatFormScreen
 import app.moneygoesbrr.ui.repeats.RepeatFormViewModel
 import app.moneygoesbrr.ui.repeats.RepeatsScreen
@@ -90,6 +93,7 @@ sealed interface Route {
     @Serializable data object Records : Route
     @Serializable data object Repeats : Route
     @Serializable data class RepeatForm(val id: Long = 0) : Route
+    @Serializable data object Divide : Route
 }
 
 /** A short message at the bottom, with an optional action such as Undo. */
@@ -184,7 +188,8 @@ private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
         composable<Route.Month> {
             MonthScreen(
                 viewModel { MonthViewModel(graph, createSavedStateHandle()) },
-                viewModel { AdviceViewModel(graph, createSavedStateHandle()) }, nav::open,
+                viewModel { AdviceViewModel(graph, createSavedStateHandle()) }, viewModel { PlanViewModel(graph) },
+                viewModel { EntriesViewModel(graph, YearMonth.from(graph.today())) }, nav::open,
             )
         }
         composable<Route.Entries> { entry ->
@@ -219,6 +224,7 @@ private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
         composable<Route.Categories> { CategoriesScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
         composable<Route.GeminiKey> { GeminiKeyScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
         composable<Route.Records> { RecordsScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
+        composable<Route.Divide> { DivideScreen(viewModel { DivideViewModel(graph, createSavedStateHandle()) }, nav::open, nav::back) }
         composable<Route.Repeats> { RepeatsScreen(viewModel { RepeatsViewModel(graph) }, nav::open, nav::back) }
         composable<Route.RepeatForm> { entry ->
             val id = entry.toRoute<Route.RepeatForm>().id

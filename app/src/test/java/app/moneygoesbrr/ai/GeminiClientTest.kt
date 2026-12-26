@@ -160,4 +160,16 @@ class GeminiClientTest {
         key = "ключ"
         assertEquals(AiProblem.BAD_KEY, try { read(); null } catch (e: AiException) { e.problem })
     }
+
+    private fun divide() = runBlocking { client.divide(buildJsonObject { put("salary", "Rp5.000.000") }) }
+
+    @Test fun dividesASalary() {
+        server.enqueue(answer("""{"parts":[{"name":"Fun","amount":500000,"kind":"SPEND","categories":["Fun"],"goal":"","why":"Less."}],"message":""}"""))
+        assertEquals(AiPlan(listOf(AiPart("Fun", 500_000, "SPEND", listOf("Fun"), "", "Less."))), divide())
+        val sent = sent().toString()
+        assertTrue(sent.contains("Rp5.000.000") && sent.contains("APPLICATION_JSON"))
+        server.enqueue(answer("no plan"))
+        val problem = try { divide(); null } catch (e: AiException) { e.problem }
+        assertEquals(AiProblem.NO_ANSWER, problem)
+    }
 }

@@ -9,7 +9,9 @@ import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.model.Goal
 import app.moneygoesbrr.model.GoalMove
 import app.moneygoesbrr.model.MAX_AMOUNT
+import app.moneygoesbrr.model.PlanPart
 import app.moneygoesbrr.model.Repeat
+import app.moneygoesbrr.model.SalaryPlan
 import app.moneygoesbrr.model.Snapshot
 import app.moneygoesbrr.model.Total
 import java.time.DateTimeException
@@ -20,10 +22,10 @@ import kotlinx.serialization.json.Json
 
 class BadBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** The backup file: JSON with every category, entry, goal and repeat, the total and the advice chat, and never the Gemini key. */
+/** The backup file: JSON with every category, entry, goal, repeat and salary plan, the total and the advice chat, and never the Gemini key. */
 object BackupCodec {
     private const val APP = "money goes brr"
-    private const val VERSION = 5
+    private const val VERSION = 6
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
     // `app` and `version` have no defaults, so they are always written and always required.
@@ -34,7 +36,9 @@ object BackupCodec {
         val moves: List<SavedMove> = emptyList(),
         val repeats: List<SavedRepeat> = emptyList(), // New in version 4.
         val chat: SavedChat? = null, // New in version 5.
+        val plans: List<SavedPlan> = emptyList(), // New in version 6.
     )
+    @Serializable private data class SavedPlan(val from: String, val until: String, val salary: Long, val parts: List<PlanPart>)
     /** [notes] cover the messages up to and including [notesUpTo]. */
     @Serializable private data class SavedChat(
         val messages: List<SavedMessage>, val notes: String? = null, val notesUpTo: Long = 0,
@@ -77,6 +81,7 @@ object BackupCodec {
                 chat.notes?.text, chat.notes?.upTo ?: 0,
             )
         },
+        snapshot.plans.map { SavedPlan("${it.from}", "${it.until}", it.salary, it.parts) },
     ))
 
     /** Throws [BadBackupException] unless every record can be restored. */
@@ -102,6 +107,7 @@ object BackupCodec {
                     chat.notes?.let { ChatNotes(it, chat.notesUpTo) },
                 )
             },
+            file.plans.map { SalaryPlan(LocalDate.parse(it.from), LocalDate.parse(it.until), it.salary, it.parts) },
         ).also(::check)
     } catch (e: IllegalArgumentException) { // Includes broken JSON.
         throw BadBackupException(e.message.orEmpty(), e)
@@ -134,8 +140,20 @@ object BackupCodec {
             require(it.day in 1..31 && it.next.year in 2000..9999) { "Repeat on an impossible day" }
         }
         checkGoals(snapshot.goals, snapshot.moves)
+        checkPlans(snapshot.plans, snapshot.goals)
         val messages = snapshot.chat?.messages.orEmpty()
         require(messages.distinctBy { it.id }.size == messages.size && messages.all { it.id > 0 }) { "Repeated message" }
+    }
+
+    private fun checkPlans(plans: List<SalaryPlan>, goals: List<Goal>) {
+        require(plans.distinctBy { it.from }.size == plans.size && plans.all { it.from < it.until }) { "Plan with wrong days" }
+        plans.forEach { plan ->
+            require(plan.salary in 1..MAX_AMOUNT && plan.parts.all { it.amount in 1..MAX_AMOUNT } && plan.free >= 0) {
+                "Plan out of range"
+            }
+            require(plan.parts.all { it.name.isNotBlank() }) { "Part without a name" }
+            require(plan.parts.all { part -> part.goalId == null || goals.any { it.id == part.goalId } }) { "Part without its goal" }
+        }
     }
 
     private fun checkGoals(goals: List<Goal>, moves: List<GoalMove>) {

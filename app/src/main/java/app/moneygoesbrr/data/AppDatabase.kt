@@ -18,9 +18,11 @@ import androidx.room.TypeConverters
 import androidx.room.Update
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.moneygoesbrr.model.Direction
+import app.moneygoesbrr.model.PlanPart
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.Json
 
 @Entity(tableName = "categories")
 data class CategoryRow(
@@ -59,6 +61,8 @@ class Converters {
     @TypeConverter fun toDate(text: String): LocalDate = LocalDate.parse(text)
     @TypeConverter fun monthToText(month: YearMonth): String = month.toString()
     @TypeConverter fun toMonth(text: String): YearMonth = YearMonth.parse(text)
+    @TypeConverter fun partsToText(parts: List<PlanPart>): String = Json.encodeToString(parts)
+    @TypeConverter fun toParts(text: String): List<PlanPart> = Json.decodeFromString(text)
 }
 
 @Dao
@@ -87,6 +91,9 @@ interface MoneyDao {
 
     @Query("SELECT * FROM entries ORDER BY id")
     suspend fun allEntries(): List<EntryRow>
+
+    @Query("SELECT * FROM entries ORDER BY id")
+    fun everyEntry(): Flow<List<EntryRow>>
 
     @Query("SELECT * FROM entries WHERE id = :id")
     suspend fun entry(id: Long): EntryRow?
@@ -154,9 +161,10 @@ interface MoneyDao {
 
 @Database(
     entities = [CategoryRow::class, EntryRow::class, MoneyRow::class, GoalRow::class, MoveRow::class, RepeatRow::class,
-        ChatRow::class, ChatNotesRow::class],
-    version = 5,
-    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5)],
+        ChatRow::class, ChatNotesRow::class, PlanRow::class],
+    version = 6,
+    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5),
+        AutoMigration(5, 6)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -164,6 +172,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun goals(): GoalDao
     abstract fun repeats(): RepeatDao
     abstract fun chat(): ChatDao
+    abstract fun plans(): PlanDao
 
     companion object {
         fun open(context: Context, name: String = "money.db"): AppDatabase =

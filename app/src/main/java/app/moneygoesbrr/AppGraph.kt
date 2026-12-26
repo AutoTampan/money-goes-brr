@@ -7,6 +7,7 @@ import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import androidx.core.content.pm.PackageInfoCompat
 import app.moneygoesbrr.advice.Advisor
+import app.moneygoesbrr.advice.SalaryPlanner
 import app.moneygoesbrr.ai.AiReader
 import app.moneygoesbrr.ai.ChosenAi
 import app.moneygoesbrr.ai.FreeAiClient
@@ -62,6 +63,7 @@ class AppGraph(
     private val ai = ChosenAi({ keys.key() != null }, { choices.freeAiAllowed }, gemini(keys), freeAi(choices))
     val chat = ChatRepository(db)
     val advisor = Advisor(repo, chat, ai, today)
+    val planner = SalaryPlanner(repo, ai, today)
     val recorder = EntryRecorder(repo, ai, today)
 
     /** What the person has to agree to before the next question in the chat, or null when they did. */
@@ -103,6 +105,7 @@ class AppGraph(
     suspend fun reset() {
         repo.deleteAll()
         choices.forgetClosedAlerts()
+        choices.setSkippedPlan(null)
         resetCount.value++
     }
 }

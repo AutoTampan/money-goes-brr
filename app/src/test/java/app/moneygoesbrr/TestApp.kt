@@ -13,7 +13,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.moneygoesbrr.ai.AiEntry
+import app.moneygoesbrr.ai.AiException
 import app.moneygoesbrr.ai.AiLine
+import app.moneygoesbrr.ai.AiPlan
+import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.ai.AiReader
 import app.moneygoesbrr.ai.ChatRequest
 import app.moneygoesbrr.ai.LineKind
@@ -58,6 +61,14 @@ class FakeAi : AiReader {
         return "Wants a laptop."
     }
 
+    /** Its plans, one for each time it is asked. */
+    val plans = ArrayDeque<AiPlan>()
+    val facts = mutableListOf<JsonObject>()
+    override suspend fun divide(facts: JsonObject): AiPlan {
+        this.facts += facts
+        return plans.removeFirstOrNull() ?: throw AiException(AiProblem.UNREACHABLE)
+    }
+
     /** The next line is a question, and gets [text] as its advice. */
     fun willAdvise(text: String) {
         kind = LineKind.QUESTION
@@ -71,6 +82,7 @@ val TODAY: LocalDate = LocalDate.of(2026, 12, 25)
 /** The whole app on an in-memory database, on 25 December 2026. */
 class TestApp(private val compose: ComposeContentTestRule) {
     private val context = ApplicationProvider.getApplicationContext<Context>()
+    var today = TODAY
     val ai = FakeAi()
     val updates = FakeUpdates(context.cacheDir, MainScope())
     val graph = AppGraph(
@@ -79,7 +91,7 @@ class TestApp(private val compose: ComposeContentTestRule) {
         cipher = FakeCipher,
         gemini = { ai },
         freeAi = { ai },
-        today = { TODAY },
+        today = { today },
         updater = updates.updater,
         version = "1.2",
     )

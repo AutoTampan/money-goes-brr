@@ -52,6 +52,12 @@ interface GoalDao {
     @Query("SELECT * FROM goals ORDER BY id")
     suspend fun allGoals(): List<GoalRow>
 
+    @Query("SELECT * FROM goals ORDER BY id")
+    fun everyGoal(): Flow<List<GoalRow>>
+
+    @Query("SELECT * FROM moves ORDER BY id")
+    fun everyMove(): Flow<List<MoveRow>>
+
     @Query("SELECT * FROM goals WHERE id = :id")
     suspend fun goal(id: Long): GoalRow?
 
