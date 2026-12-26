@@ -1,4 +1,4 @@
-"""Draws docs/screens/salary-dividing.png and salary-tracking.png. Needs Node with Playwright."""
+"""Draws docs/screens/salary-dividing.png, salary-tracking.png and new-bar.png. Needs Node with Playwright."""
 import base64, math, pathlib, subprocess, tempfile
 
 HERE = pathlib.Path(__file__).parent
@@ -11,6 +11,7 @@ I = dict(
     target='M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 12h.01',
     chat='M6 4h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-5 4v-4H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM8 9h8M8 12.5h5',
     received='M12 4v13M6 11l6 6 6-6M5 20h14', edit='M5 19l1-4L16 5l3 3L9 18z',
+    pie='M12 3a9 9 0 1 0 9 9h-9zM16 3.9A9 9 0 0 1 20.1 8H16z', history='M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', ticket='M4 8h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM14 8v10',
     cup='M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3',
     car='M4 16v-4l2-5h12l2 5v4zM4 12h16M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
 )
@@ -38,8 +39,17 @@ HOME = f'<header><span class="t">money goes <a>brr</a></span><span>{ic("eye")}{i
 page = lambda t, right='': f'<header><span class="t back">{ic("left")}{t}</span><span>{right}</span></header>'
 month = lambda t: f'<div class="month">{ic("left")}{t}<q>{ic("right")}</q></div>'
 box = lambda hint, plus=True: f'<div class="box">{"<s>" + ic("plus") + "</s>" if plus else "<span></span>"}<em>{hint}</em><s class="red">{ic("up")}</s></div>'
-NAV = '<nav>' + ''.join(f'<div class="{"on" if t == "Home" else "m"}"><u>{ic(i)}</u>{t}</div>' for t, i in [('Home', 'home'), ('Saving', 'target'), ('Advice', 'chat')]) + '</nav>'
-FOOT = f'<footer>{box("coffee 15k")}{NAV}</footer>'
+TABS = [('Plan', 'pie'), ('Saving', 'target'), ('Home', 'home'), ('Advice', 'chat'), ('History', 'history')]
+
+
+def nav(tab, big=False):
+    items = ''.join(f'<div class="{"on" if t == tab else "m"} {"big" if big and t == "Home" else ""}"><u>{ic(i, 26 if big and t == "Home" else 22)}</u>{"" if big and t == "Home" else t}</div>' for t, i in TABS)
+    return f'<nav>{items}</nav>'
+
+
+top = lambda t: f'<header><span class="t">{t}</span><span>{ic("eye")}{ic("sliders")}</span></header>'
+FOOT = f'<footer>{box("coffee 15k")}{nav("Home")}</footer>'
+bar = lambda tab: f'<footer>{nav(tab)}</footer>'
 entry = lambda i, col, n, c, a: f'<div class="row e"><s style="background:{col}">{ic(i, 20, "#1D2023")}</s><div>{n}<small class="m">{c}</small></div><span class="{"g" if a[0] == "+" else ""}">{a}</span></div>'
 latest = lambda rows: '<div class="card"><div class="row"><b>Latest</b><a>See all</a></div>' + rows + '</div>'
 total = lambda label, n: f'<div class="sum"><span class="m">{label}</span><b>{rp(n)}</b></div>'
@@ -100,21 +110,34 @@ DIVIDING = [
 SPENT = [(BILLS, 'Bills', 1200000, 1500000), (FOOD, 'Food and transport', 640000, 1500000), (FUN, 'Fun', 234000, 300000), (FREE, 'Kept free', 0, 700000)]
 LEFT = sum(w - s for _, _, s, w in SPENT)
 TRACKING = [
-    ('5. Home, during the month', HOME + ring(3126000, 1750000, 0, 36, [(.69, BILLS), (.23, FOOD), (.08, FUN)]) + month('January 2027')
+    ('5. Home, during the month', HOME + ring(3126000, 1750000, 0, 36, [(.69, BILLS), (.16, FOOD), (.08, FUN), (.07, '#4C7DF5')]) + month('January 2027')
      + f"""<div class="card"><div class="row"><b>Salary plan</b><a>See plan</a></div><div class="row"><span>{rp(LEFT)} left</span><span class="m">17 days to go</span></div>
        <small class="warn">Fun has {rp(66000)} left</small></div>"""
      + latest(entry('cup', FOOD, 'lunch', 'Food &amp; drink', '-' + rp(20000))) + FOOT),
-    ('6. What’s left in each part', page('Salary plan', '<a>Edit</a>') + total('Left until 25 January', LEFT)
+    ('6. What’s left in each part', top('Plan') + f'<div class="row">{total("Left until 25 January", LEFT)}<a style="padding-right:6px">Edit</a></div>'
      + '<div class="card list">' + left(*SPENT[0]) + left(*SPENT[1])
      + left(*SPENT[2], f'{rp(234000)} of {rp(300000)} spent, 17 days to go', True) + left(*SPENT[3], 'Spending that fits no other part comes from here')
      + '</div>'
-     + f'<div class="card list"><div class="part"><i style="background:{SAVE}"></i><div><div class="row"><b>Laptop goal</b><a>Put it in</a></div><small class="m">{rp(1000000)} is waiting to go to your goal</small></div></div></div>'),
+     + f'<div class="card list"><div class="part"><i style="background:{SAVE}"></i><div><div class="row"><b>Laptop goal</b><a>Put it in</a></div><small class="m">{rp(1000000)} is waiting to go to your goal</small></div></div></div>' + bar('Plan')),
     ('7. Next salary, with your key', page('Divide salary') + '<div class="card list">'
      + '<div class="part"><div><b>How the last one went</b></div></div>'
      + went(BILLS, 'Bills', 1500000, 1500000, 'As planned') + went(FOOD, 'Food and transport', 1420000, 1500000, f'{rp(80000)} under')
      + went(FUN, 'Fun', 380000, 300000, f'{rp(80000)} over', 'warn') + went(SAVE, 'Laptop goal', 1000000, 1000000, 'Saved', 'g') + '</div>'
      + f'<div class="card">Fun was too tight, and food had room. I’d move {rp(80000)} from food and transport to fun. The rest worked, so keep it.</div>'
      + '<div class="act"><div class="btn red" style="margin-bottom:10px">Use the new plan</div><div class="btn">Same as last time</div></div>'),
+]
+JANUARY = (HOME + ring(3126000, 1750000, 0, 36, [(.69, BILLS), (.16, FOOD), (.08, FUN), (.07, '#4C7DF5')]) + month('January 2027') + TRACKING[0][1].split('<q>' + ic('right') + '</q></div>')[1])
+day = lambda t, rows: f'<div class="m day">{t}</div><div class="card list">{rows}</div>'
+BAR = [
+    ('A. Home in the middle', JANUARY),
+    ('B. Bigger Home button', JANUARY.replace(nav('Home'), nav('Home', True))),
+    ('Plan, before you divide', top('Plan') + f"""<div class="card pay"><b>Divide your salary</b><span class="m">{rp(5000000)} came in on 25 December. Plan what it’s for until 25 January.</span>
+       <div class="btn red" style="margin-top:8px">Divide it</div></div>""" + bar('Plan')),
+    ('History', top('History') + month('January 2027')
+     + '<div class="chips"><span class="red">All</span><span>Food &amp; drink</span><span>Transport</span><span>Bills</span></div>'
+     + day('Today, Friday 8', entry('cup', FOOD, 'lunch', 'Food &amp; drink', '-' + rp(20000)) + entry('car', '#4C7DF5', 'parking', 'Transport', '-' + rp(5000)))
+     + day('Thursday 7', entry('cup', FOOD, 'groceries', 'Food &amp; drink', '-' + rp(95000)) + entry('ticket', FUN, 'movie ticket', 'Fun', '-' + rp(50000)))
+     + bar('History')),
 ]
 CSS = '''*{box-sizing:border-box}body{margin:0;padding:28px;background:#ECEDEF;font:400 16px/1.35 Outfit;display:flex;gap:28px;width:max-content;color:#F5F6F7}
 h2{font:500 19px Outfit;color:#1D2023;margin:0 0 14px 6px}.phone{width:390px;height:844px;border-radius:32px;background:linear-gradient(#24282B,#1D2023);padding:0 16px;position:relative;overflow:hidden}
@@ -130,7 +153,7 @@ b{font-weight:500}small{display:block;font-size:14.5px}a{color:#FF7069;font-weig
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.wide{margin-bottom:16px}.red{background:#DB2B2B!important}
 footer{position:absolute;left:0;right:0;bottom:0;padding:10px 16px 10px;background:#1E2124}.box{background:#2B2F33;border-radius:32px;padding:6px;display:flex;align-items:center;gap:12px}.box s{width:48px;height:48px;background:#373C41}.box em{flex:1;font-style:normal;color:#8A9096;font-size:17px}
 nav{display:flex;justify-content:space-around;padding-top:10px;font-size:13.5px}nav div{display:flex;flex-direction:column;align-items:center;gap:2px}u{text-decoration:none;display:grid;place-items:center;width:60px;height:30px;border-radius:15px}.on u{background:#DB2B2B}.on{font-weight:500}
-nav div{width:110px}.pay{background:#373C41;gap:4px}.pay .m{color:#C6CACE}.pay .two{margin:8px 0 0}.pay .btn{background:#4A5057;height:46px}
+nav div{width:72px}.big u{width:52px;height:52px;border-radius:50%;margin-top:-1px;background:#373C41;color:#F5F6F7}.on.big u{background:#DB2B2B}.day{padding:6px 4px 8px;font-size:15px}.chips{white-space:nowrap}.pay{background:#373C41;gap:4px}.pay .m{color:#C6CACE}.pay .two{margin:8px 0 0}.pay .btn{background:#4A5057;height:46px}
 .sum{padding:0 4px 12px}.sum b{display:block;font-size:34px;font-weight:400;line-height:1.2}
 .split{display:flex;gap:4px;height:12px;margin:0 4px 14px}.split p{margin:0;border-radius:6px}
 .part{display:flex;gap:12px;padding:9px 0}.part+.part{border-top:1px solid #3A3F44}.part>i{width:11px;height:11px;border-radius:50%;margin-top:6px;flex:none}.part>div{flex:1}.part small{line-height:1.3}.part b{font-size:16.5px}
@@ -148,7 +171,7 @@ const over = await p.evaluate(() => [...document.querySelectorAll('.phone')].map
 console.log('room above the bottom, in px:', over.join(' '));
 await (await p.$('main')).screenshot({path: png}); await b.close() })()'''
 with tempfile.TemporaryDirectory() as folder:
-    for name, screens in [('salary-dividing', DIVIDING), ('salary-tracking', TRACKING)]:
+    for name, screens in [('salary-dividing', DIVIDING), ('salary-tracking', TRACKING), ('new-bar', BAR)]:
         html = f'<meta charset="utf-8"><style>@font-face{{font-family:Outfit;font-weight:100 900;src:url(data:font/ttf;base64,{FONT})}}{CSS}body{{padding:0}}main{{display:flex;gap:28px;padding:28px;background:#ECEDEF}}</style><main>' + ''.join(
             f'<section><h2>{t}</h2><div class="phone">{b}</div></section>' for t, b in screens) + '</main>'
         file = pathlib.Path(folder) / f'{name}.html'
