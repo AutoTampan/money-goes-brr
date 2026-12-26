@@ -21,10 +21,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-/** The home screen widget: the ring, the part of the money that is spent, and the largest categories. */
+/** The home screen widget: the ring, the part of the money that is spent, the largest categories, and the total. */
 class SpendingWidget : AppWidgetProvider() {
-    /** A new widget, a new size, a new day or a changed clock: all of them just draw it again. */
+    /**
+     * A new widget, a new size, a new day or a changed clock: all of them just draw it again.
+     * The eye also changes whether the total shows.
+     */
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == AppWidgetManager.ACTION_APPWIDGET_DELETED) return
         if (intent.action == AppWidgetManager.ACTION_APPWIDGET_DISABLED) {
@@ -34,7 +39,12 @@ class SpendingWidget : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                refresh(context, (context.applicationContext as MoneyApp).graph)
+                val graph = (context.applicationContext as MoneyApp).graph
+                when (intent.action) {
+                    SHOW_MONEY -> graph.choices.setWidgetMoney(true)
+                    HIDE_MONEY -> graph.choices.setWidgetMoney(false)
+                }
+                refresh(context, graph)
             } finally {
                 pending.finish()
             }
@@ -42,14 +52,20 @@ class SpendingWidget : AppWidgetProvider() {
     }
 
     companion object {
+        const val SHOW_MONEY = "app.moneygoesbrr.SHOW_MONEY"
+        const val HIDE_MONEY = "app.moneygoesbrr.HIDE_MONEY"
+
+        /** Without this, a slow redraw could put older figures, or a hidden total, back on the screen. */
+        private val oneAtATime = Mutex()
+
         private fun name(context: Context) = ComponentName(context, SpendingWidget::class.java)
 
         /** Draws every placed widget again. Does nothing when there is none. */
-        suspend fun refresh(context: Context, graph: AppGraph) {
+        suspend fun refresh(context: Context, graph: AppGraph) = oneAtATime.withLock {
             // Null on a device without widgets.
-            val manager: AppWidgetManager = AppWidgetManager.getInstance(context) ?: return
+            val manager: AppWidgetManager = AppWidgetManager.getInstance(context) ?: return@withLock
             val ids = manager.getAppWidgetIds(name(context))
-            if (ids.isEmpty()) return
+            if (ids.isEmpty()) return@withLock
             graph.recordDue()
             val views = WidgetViews(context, graph.widgetState().first())
             ids.forEach { manager.updateAppWidget(it, draw(context, views, manager.getAppWidgetOptions(it))) }
@@ -66,8 +82,12 @@ class SpendingWidget : AppWidgetProvider() {
             AppWidgetManager.getInstance(context)?.requestPinAppWidget(name(context), null, null)
         }
 
-        private fun nextDay(context: Context) = PendingIntent.getBroadcast(
-            context, 0, Intent(context, SpendingWidget::class.java).setAction("app.moneygoesbrr.NEW_DAY"),
+        private fun nextDay(context: Context) = send(context, "app.moneygoesbrr.NEW_DAY")
+
+        /** Has the widget receive [action]. */
+        fun send(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
+            context, 0,
+            Intent(context, SpendingWidget::class.java).setAction(action).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
             PendingIntent.FLAG_IMMUTABLE,
         )
 

@@ -23,6 +23,16 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         hiddenNow.value = value
     }
 
+    private val widgetMoneyNow = MutableStateFlow(prefs.getBoolean(WIDGET_MONEY, false))
+
+    /** Whether the home screen widget shows the total. Not until they ask, because others can see that screen. */
+    val widgetMoney: StateFlow<Boolean> = widgetMoneyNow.asStateFlow()
+
+    fun setWidgetMoney(value: Boolean) {
+        prefs.edit { putBoolean(WIDGET_MONEY, value) }
+        widgetMoneyNow.value = value
+    }
+
     /**
      * Whether the person agreed that the advice chat sends their records to Google. People who agreed to
      * send only totals, before the chat, are asked again.
@@ -69,6 +79,7 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
 
     private companion object {
         const val HIDDEN = "hide_amounts"
+        const val WIDGET_MONEY = "widget_money"
         const val UNTOLD = "untold_entries"
         const val FREE_AI = "free_ai_allowed"
         const val PHONE = "phone_code"
