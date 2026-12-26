@@ -3,6 +3,18 @@ on: push
 permissions:
   contents: read
 jobs:
+  helper:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: helper
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
   build:
     runs-on: ubuntu-latest
     steps:

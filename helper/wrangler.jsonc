@@ -1,0 +1,21 @@
+{
+  "name": "free-ai",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "LIMITS", "class_name": "Limits" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limits"] }],
+  "vars": {
+    // Anything else than "yes" turns the free AI off for everyone.
+    "ENABLED": "yes",
+    "MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    // Questions a day for one phone.
+    "PER_PHONE": "20",
+    // Neurons a day, Cloudflare's unit of AI use. The free plan has 10,000 for the whole account.
+    "PER_NETWORK": "3000",
+    "EVERYONE": "9000"
+  }
+}

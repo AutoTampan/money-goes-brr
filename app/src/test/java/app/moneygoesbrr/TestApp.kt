@@ -77,11 +77,13 @@ class TestApp(private val compose: ComposeContentTestRule) {
         db = AppDatabase.inMemory(context),
         prefs = context.getSharedPreferences("ui-test", Context.MODE_PRIVATE),
         cipher = FakeCipher,
-        ai = { ai },
+        gemini = { ai },
+        freeAi = { ai },
         today = { TODAY },
         updater = updates.updater,
         version = "1.2",
     )
+    init { graph.choices.freeAiAllowed = true }
     val entries get() = runBlocking { graph.repo.snapshot().entries }
 
     fun start(intro: Boolean = false) = compose.setContent { AppRoot(graph, playIntro = intro) }

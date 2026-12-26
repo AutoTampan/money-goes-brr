@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import app.moneygoesbrr.advice.AlertKind
 import java.time.YearMonth
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +41,17 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(CHAT, false)
         set(value) = prefs.edit { putBoolean(CHAT, value) }
 
+    /** Whether the person agreed that the free AI gets what it needs, for the chat and for lines it reads. */
+    var freeAiAllowed: Boolean
+        get() = prefs.getBoolean(FREE_AI, false)
+        set(value) = prefs.edit { putBoolean(FREE_AI, value) }
+
+    /** A random code that says nothing about the phone. The free AI counts today's questions with it. */
+    @get:Synchronized
+    val phoneCode: String
+        get() = prefs.getString(PHONE, null)
+            ?: UUID.randomUUID().toString().also { prefs.edit { putString(PHONE, it) } }
+
     // Entries such as "2026-12 OVER_HALF". Only one month is kept.
     private val closed = MutableStateFlow(prefs.getStringSet(CLOSED, null).orEmpty().toSet())
 
@@ -69,6 +81,8 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         const val HIDDEN = "hide_amounts"
         const val WIDGET_MONEY = "widget_money"
         const val UNTOLD = "untold_entries"
+        const val FREE_AI = "free_ai_allowed"
+        const val PHONE = "phone_code"
         const val CHAT = "chat_allowed"
         const val CLOSED = "closed_alerts"
     }

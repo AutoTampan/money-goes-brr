@@ -62,6 +62,21 @@ class MonthScreenTest {
         app.waitForText("Get a free key")
     }
 
+    @Test fun asksBeforeTheFreeAiReadsALine() {
+        app.graph.choices.freeAiAllowed = false
+        app.ai.answer = { listOf(AiEntry("zorp", 10_000, "OUT", "Fun", "2026-12-25")) }
+        app.start()
+        app.add("zorp 10k")
+        app.waitForText("Use the free AI?")
+        compose.onNodeWithText("Cancel").performClick()
+        app.waitUntilGone("Use the free AI?")
+        assertEquals(0, app.entries.size)
+        app.add("zorp 10k")
+        app.waitForText("OK, use it")
+        compose.onNodeWithText("OK, use it").performClick()
+        app.waitForText("Saved 1 entry")
+    }
+
     @Test fun addTwiceSavesOnce() {
         val slow = CompletableDeferred<List<AiEntry>>()
         app.ai.answer = { slow.await() }
@@ -221,6 +236,7 @@ class MonthScreenTest {
     }
 
     @Test fun aQuestionGoesToTheChatAndSavesNothing() {
+        runBlocking { app.graph.keys.setKey("my-secret") }
         setMoney(2_100_000)
         app.ai.willAdvise("You can. You’d have Rp1.800.000 left.")
         app.start()

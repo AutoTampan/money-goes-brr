@@ -71,8 +71,8 @@ fun moneyFacts(
         put("amount_in_question", formatRupiah(asked))
         if (money != null) put("money_left_if_spent", formatRupiah(money - asked))
         if (usualPerDay != null && usualPerDay > 0) {
-            put("amount_in_days_of_usual_spending", (asked.toDouble() / usualPerDay).let {
-                if (it < 1) "less than 1" else "about ${it.roundToInt()}"
+            put("amount_in_question_equals", (asked.toDouble() / usualPerDay).let {
+                if (it < 1) "less than 1 day of usual spending" else "about ${it.roundToInt()} days of usual spending"
             })
         }
     }

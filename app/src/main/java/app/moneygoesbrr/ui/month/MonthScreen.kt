@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.moneygoesbrr.Consent
 import app.moneygoesbrr.advice.percent
 import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.model.CategoryTotal
@@ -79,7 +80,7 @@ import app.moneygoesbrr.text.groupThousands
 import app.moneygoesbrr.text.readAmount
 import app.moneygoesbrr.ui.Route
 import app.moneygoesbrr.ui.advice.AdviceChat
-import app.moneygoesbrr.ui.advice.AdviceConsent
+import app.moneygoesbrr.ui.advice.ConsentDialog
 import app.moneygoesbrr.ui.advice.AdviceInput
 import app.moneygoesbrr.ui.advice.AdviceViewModel
 import app.moneygoesbrr.ui.advice.CHECK_UP
@@ -107,7 +108,11 @@ import app.moneygoesbrr.ui.theme.palette
 import app.moneygoesbrr.ui.title
 import app.moneygoesbrr.ui.update.UpdateCard
 import app.moneygoesbrr.update.UpdateState
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
 private val nothing = MonthSummary(0, 0, emptyList())
@@ -161,7 +166,7 @@ fun MonthScreen(model: MonthViewModel, advice: AdviceViewModel, open: (Route) ->
     BackHandler(tab != Tab.HOME) { model.show(Tab.HOME) }
 
     // Screen readers shouldn't reach the page behind a dialog.
-    val dialog = settingMoney || advice.needsConsent
+    val dialog = settingMoney || model.needsConsent || advice.needsConsent != null
     val behind = if (dialog) Modifier.clearAndSetSemantics { } else Modifier
     Column(behind.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar(tab, hidden, model::toggleHidden) { open(Route.Settings) }
@@ -202,7 +207,8 @@ fun MonthScreen(model: MonthViewModel, advice: AdviceViewModel, open: (Route) ->
             if (hasTotal) model::clearTotal else null,
         ) { settingMoney = false }
     }
-    if (advice.needsConsent) AdviceConsent(advice)
+    if (model.needsConsent) ConsentDialog(Consent.FREE_AI, model::agree, model::refuse)
+    advice.needsConsent?.let { ConsentDialog(it, advice::agree, advice::refuse) }
 }
 
 @Composable
@@ -443,6 +449,10 @@ internal fun AddButton(busy: Boolean, ready: Boolean, onClick: () -> Unit, descr
     }
 }
 
+/** The free AI counts by the day in UTC. */
+private fun freeAgainAt(): String = LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay(ZoneOffset.UTC)
+    .withZoneSameInstant(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))
+
 /** Says why the AI gave nothing, while there is a [problem]. */
 @Composable
 internal fun AiProblemNote(problem: AiProblem?, hasText: Boolean, onSettings: () -> Unit) =
@@ -457,6 +467,12 @@ private fun AiNote(problem: AiProblem, hasText: Boolean, onSettings: () -> Unit)
         AiProblem.LIMIT -> "Free limit reached. Try again later." to null
         AiProblem.UNREACHABLE -> "Check your internet." to null
         AiProblem.NO_ANSWER -> "It gave no clear answer. Try again." to null
+        AiProblem.ASK_FIRST -> "Add it again to choose if the free AI may read it." to null
+        AiProblem.FREE_LIMIT -> "You’ve used your free questions for today. You get new ones at ${freeAgainAt()}." to "Use a key"
+        AiProblem.FREE_USED_UP -> "The free AI is used up for today. It’s back at ${freeAgainAt()}." to "Use a key"
+        AiProblem.FREE_BUSY -> "The free AI is busy. Try again in a moment." to null
+        AiProblem.FREE_OFF -> "The free AI is turned off for now." to "Use a key"
+        AiProblem.TOO_LONG -> "That’s too long for the free AI." to null
     }
     Row(
         Modifier.padding(bottom = 8.dp).fillMaxWidth().background(palette.raised, RoundedCornerShape(20.dp))
