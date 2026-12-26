@@ -3,6 +3,7 @@ package app.moneygoesbrr.data
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import app.moneygoesbrr.advice.AlertKind
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +41,21 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
     var chatAllowed: Boolean
         get() = prefs.getBoolean(CHAT, false)
         set(value) = prefs.edit { putBoolean(CHAT, value) }
+
+    /** Whether the person agreed that Google gets what a salary plan needs. */
+    var planAllowed: Boolean
+        get() = prefs.getBoolean(PLAN, false)
+        set(value) = prefs.edit { putBoolean(PLAN, value) }
+
+    private val skippedNow = MutableStateFlow(prefs.getString(SKIPPED, null))
+
+    /** The first day of the salary that the person chose not to divide now. */
+    val skippedPlan: StateFlow<String?> = skippedNow.asStateFlow()
+
+    fun setSkippedPlan(from: LocalDate?) {
+        prefs.edit { putString(SKIPPED, from?.toString()) }
+        skippedNow.value = from?.toString()
+    }
 
     /** Whether the person agreed that the free AI gets what it needs, for the chat and for lines it reads. */
     var freeAiAllowed: Boolean
@@ -83,6 +99,8 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         const val UNTOLD = "untold_entries"
         const val FREE_AI = "free_ai_allowed"
         const val PHONE = "phone_code"
+        const val PLAN = "plan_allowed"
+        const val SKIPPED = "skipped_plan"
         const val CHAT = "chat_allowed"
         const val CLOSED = "closed_alerts"
     }

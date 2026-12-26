@@ -9,6 +9,8 @@ import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.model.Goal
 import app.moneygoesbrr.model.GoalMove
 import app.moneygoesbrr.model.Repeat
+import app.moneygoesbrr.model.PlanPart
+import app.moneygoesbrr.model.SalaryPlan
 import app.moneygoesbrr.model.Snapshot
 import app.moneygoesbrr.model.Total
 import app.moneygoesbrr.testCategories
@@ -38,7 +40,7 @@ class BackupCodecTest {
 
     @Test fun readsBackupsFromVersionOne() {
         // Exactly what 1.0 wrote: version 1, and no total.
-        val old = good.replace(Regex(""""version":\s*5"""), "\"version\": 1").replace(Regex(""",\s*"(total|fromGoal|goals|moves|repeats|chat)":\s*(null|0|\[\])"""), "")
+        val old = good.replace(Regex(""""version":\s*6"""), "\"version\": 1").replace(Regex(""",\s*"(total|fromGoal|goals|moves|repeats|chat|plans)":\s*(null|0|\[\])"""), "")
         assertEquals(false, Regex("total|oal|moves|repeats").containsMatchIn(old))
         assertEquals(snapshot, BackupCodec.decode(old))
     }
@@ -81,10 +83,23 @@ class BackupCodecTest {
         refuses(snapshot.copy(repeats = listOf(repeat.copy(next = LocalDate.of(1, 1, 1)))))
     }
 
+    @Test fun keepsTheSalaryPlans() {
+        val from = LocalDate.of(2026, 12, 25)
+        val plan = SalaryPlan(from, from.plusMonths(1), 5_000_000, listOf(
+            PlanPart("Fun", 300_000, setOf(6), why = "Less."), PlanPart("Saving", 1_000_000, saving = true),
+        ))
+        val withPlan = snapshot.copy(plans = listOf(plan))
+        assertEquals(withPlan, BackupCodec.decode(BackupCodec.encode(withPlan)))
+        refuses(snapshot.copy(plans = listOf(plan, plan)))
+        refuses(snapshot.copy(plans = listOf(plan.copy(salary = 1_000_000))))
+        refuses(snapshot.copy(plans = listOf(plan.copy(until = from))))
+        refuses(snapshot.copy(plans = listOf(plan.copy(parts = listOf(PlanPart("Laptop", 1, saving = true, goalId = 9))))))
+    }
+
     @Test fun refusesOtherFiles() {
         listOf("", "{}", "[]", "hello", good.take(good.length / 2),
             good.replace("money goes brr", "other app"),
-            good.replace(Regex(""""version":\s*5"""), "\"version\": 6")).forEach(::refuses)
+            good.replace(Regex(""""version":\s*6"""), "\"version\": 7")).forEach(::refuses)
     }
 
     @Test fun refusesRecordsThatDoNotFit() {

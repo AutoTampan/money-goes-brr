@@ -12,12 +12,15 @@ import app.moneygoesbrr.model.GoalProgress
 import app.moneygoesbrr.model.MAX_AMOUNT
 import app.moneygoesbrr.model.MonthSummary
 import app.moneygoesbrr.model.MoveDraft
+import app.moneygoesbrr.model.PlanState
 import app.moneygoesbrr.model.Repeat
 import app.moneygoesbrr.model.RepeatDraft
+import app.moneygoesbrr.model.SalaryPlan
 import app.moneygoesbrr.model.Snapshot
 import app.moneygoesbrr.model.Total
 import app.moneygoesbrr.model.following
 import app.moneygoesbrr.model.nextTime
+import app.moneygoesbrr.model.planState
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -44,6 +47,7 @@ class MoneyRepository(
     private val goalDao = db.goals()
     private val repeatDao = db.repeats()
     private val chatDao = db.chat()
+    private val planDao = db.plans()
 
     fun categories(): Flow<List<Category>> = dao.categories().map { rows -> rows.map { it.toModel() } }
 
@@ -240,6 +244,23 @@ class MoneyRepository(
         dao.insertEntries(entries).zip(entries) { id, entry -> entry.copy(id = id).toModel() }
     }
 
+    /** How the salary is divided, and what is left of each part on [today]. */
+    fun planState(today: LocalDate): Flow<PlanState> = combine(
+        combine(planDao.plans(), repeats(), categories(), ::Triple),
+        dao.everyEntry(), goalDao.everyMove(), goalDao.everyGoal(),
+    ) { (plans, repeats, categories), entries, moves, goals ->
+        planState(
+            today, plans.map { it.toModel() }, repeats, entries.map { it.toModel() }, categories,
+            moves.map { it.toModel() }, goals.map { it.toModel() },
+        )
+    }
+
+    /** Saves a plan, in place of one that starts on the same day. */
+    suspend fun savePlan(plan: SalaryPlan) {
+        require(plan.from < plan.until && plan.free >= 0) { "The parts don't fit" }
+        planDao.setPlans(listOf(plan.toRow()))
+    }
+
     suspend fun addCategory(name: String, direction: Direction) = db.withTransaction {
         val clean = checkName(name, direction, exceptId = null)
         dao.insertCategories(listOf(CategoryRow(0, clean, direction, false, null)))
@@ -263,7 +284,8 @@ class MoneyRepository(
         Snapshot(dao.categoriesNow().map { it.toModel() }, dao.allEntries().map { it.toModel() },
             dao.moneyNow()?.let { Total(it.amount, it.day, it.setAt) },
             goalDao.allGoals().map { it.toModel() }, goalDao.allMoves().map { it.toModel() },
-            repeatDao.allRepeats().map { it.toModel() }, chatDao.everything())
+            repeatDao.allRepeats().map { it.toModel() }, chatDao.everything(),
+            planDao.allPlans().map { it.toModel() })
     }
 
     /**
@@ -283,6 +305,8 @@ class MoneyRepository(
         })
         dao.insertEntries(snapshot.entries.map { it.copy(id = 0).toRow() })
         repeatDao.insertRepeats(snapshot.repeats.map { it.copy(id = 0).toRow() })
+        planDao.deleteAllPlans()
+        planDao.setPlans(snapshot.plans.map { it.toRow() })
         // Without one in the backup, the money is counted from the entries.
         dao.deleteMoney()
         snapshot.total?.let { dao.setMoney(MoneyRow(ONLY, it.amount, it.day, it.setAt)) }
@@ -290,8 +314,9 @@ class MoneyRepository(
         Unit
     }
 
-    /** Deletes every entry, saving goal, repeat, the typed total and the advice chat. Categories stay. */
+    /** Deletes every entry, saving goal, repeat, salary plan, the typed total and the advice chat. Categories stay. */
     suspend fun deleteAll() = db.withTransaction {
+        planDao.deleteAllPlans()
         chatDao.deleteMessages()
         chatDao.deleteNotes()
         goalDao.deleteAllMoves()
@@ -338,3 +363,5 @@ private fun RepeatRow.toModel() = Repeat(id, amount, direction, description, cat
 private fun Repeat.toRow() = RepeatRow(id, amount, direction, description, categoryId, day, next)
 private fun GoalRow.toModel() = Goal(id, name, target, month, closed)
 private fun MoveRow.toModel() = GoalMove(id, goalId, amount, day, at, bought)
+private fun PlanRow.toModel() = SalaryPlan(fromDay, untilDay, salary, parts)
+private fun SalaryPlan.toRow() = PlanRow(from, until, salary, parts)

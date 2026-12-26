@@ -7,9 +7,13 @@ import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Entry
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 
 /** [chips] are the categories used this month. A null [chosen] means all of them. */
@@ -19,11 +23,14 @@ data class EntriesState(
     val days: List<Pair<LocalDate, List<Pair<Entry, Category>>>>,
 )
 
-class EntriesViewModel(private val graph: AppGraph, val month: YearMonth, categoryId: Long) : ViewModel() {
+@OptIn(ExperimentalCoroutinesApi::class)
+class EntriesViewModel(private val graph: AppGraph, first: YearMonth, categoryId: Long = 0) : ViewModel() {
     val today: LocalDate get() = graph.today()
+    private val monthNow = MutableStateFlow(first)
+    val month: StateFlow<YearMonth> = monthNow.asStateFlow()
     private val chosen = MutableStateFlow(categoryId.takeIf { it != 0L })
 
-    val state = combine(graph.repo.entries(month, null), graph.repo.categories(), chosen) { entries, categories, id ->
+    val state = combine(month.flatMapLatest { graph.repo.entries(it, null) }, graph.repo.categories(), chosen) { entries, categories, id ->
         val byId = categories.associateBy { it.id }
         val shown = entries.filter { id == null || it.categoryId == id }
             .mapNotNull { entry -> byId[entry.categoryId]?.let { entry to it } }
@@ -34,4 +41,11 @@ class EntriesViewModel(private val graph: AppGraph, val month: YearMonth, catego
     }.stateIn(viewModelScope, WhileSubscribed(5_000), null)
 
     fun choose(categoryId: Long?) { chosen.value = categoryId }
+
+    /** Shows everything of another month. Later ones than now have none. */
+    fun show(month: YearMonth) {
+        if (month > YearMonth.from(today)) return
+        monthNow.value = month
+        choose(null)
+    }
 }

@@ -105,7 +105,7 @@ private fun Start(model: AdviceViewModel) = Card {
 }
 
 @Composable
-private fun Bubble(text: String, mine: Boolean, modifier: Modifier = Modifier) = Box(
+internal fun Bubble(text: String, mine: Boolean, modifier: Modifier = Modifier) = Box(
     Modifier.fillMaxWidth().padding(start = if (mine) 48.dp else 0.dp, end = if (mine) 0.dp else 24.dp),
     if (mine) Alignment.CenterEnd else Alignment.CenterStart,
 ) {

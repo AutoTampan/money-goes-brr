@@ -247,7 +247,7 @@ class MonthScreenTest {
         app.waitForText("You can. You’d have Rp1.800.000 left.")
         assertEquals("Rp1.800.000", app.ai.asked.single().figures["money_left_if_spent"]!!.jsonPrimitive.content)
         assertEquals(0, app.entries.size)
-        compose.onNode(hasText("Home") and hasClickAction()).performClick()
+        compose.onNodeWithContentDescription("Home").performClick()
         app.field("What did you spend or get?").assert(!hasText("can i buy headphones 300k"))
     }
 
@@ -273,7 +273,7 @@ class MonthScreenTest {
         assertEquals(0, app.entries.size)
         compose.onNodeWithText("I’m asking").performClick()
         app.waitForText("Maybe.")
-        compose.onNode(hasText("Home") and hasClickAction()).performClick()
+        compose.onNodeWithContentDescription("Home").performClick()
         app.waitUntilGone("Did you spend this, or are you asking?")
         app.add("zorp 50k bisa")
         app.waitForText("Did you spend this, or are you asking?")
@@ -296,7 +296,7 @@ class MonthScreenTest {
         for (secret in listOf("Rp", "300k", "15.000", "085", "888")) {
             compose.onAllNodesWithText(secret, substring = true).assertCountEquals(0)
         }
-        compose.onNode(hasText("Home") and hasClickAction()).performClick()
+        compose.onNodeWithContentDescription("Home").performClick()
         assertEquals(true, app.graph.choices.hidden.value)
         compose.onNodeWithContentDescription("Show amounts").performClick()
         waitForMoney("Rp2.085.000")

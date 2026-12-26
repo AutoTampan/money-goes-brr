@@ -43,6 +43,19 @@ internal data class ReadLine(val kind: String, val entries: List<AiEntry>) {
     fun toModel() = AiLine(LineKind.entries.find { it.name == kind.trim().uppercase() } ?: LineKind.UNSURE, entries)
 }
 
+const val AI_SPEND = "SPEND"
+
+/** One part of a salary as the AI describes it. [categories] are for [AI_SPEND], and [goal] is for [AI_SAVE]. */
+@Serializable
+data class AiPart(
+    val name: String, val amount: Long, val kind: String, val categories: List<String> = emptyList(),
+    val goal: String = "", val why: String = "",
+)
+
+/** Nothing in it is trusted until the planner checked it. */
+@Serializable
+data class AiPlan(val parts: List<AiPart>, val message: String = "")
+
 enum class AiProblem {
     NO_KEY, BAD_KEY, NO_MODEL, LIMIT, UNREACHABLE, NO_ANSWER,
     /** The person hasn't agreed to use the free AI yet. */
@@ -68,4 +81,7 @@ interface AiReader {
 
     /** Condenses a part of the chat, with the notes from before it, into new notes. Throws [AiException]. */
     suspend fun summarize(chat: Chat): String
+
+    /** Divides a salary, from what [facts] say. Only Gemini can, with the person's own key. Throws [AiException]. */
+    suspend fun divide(facts: JsonObject): AiPlan = throw AiException(AiProblem.NO_KEY)
 }

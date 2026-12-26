@@ -23,4 +23,7 @@ class ChosenAi(
         chosen().converse(request, tool)
 
     override suspend fun summarize(chat: Chat) = chosen().summarize(chat)
+
+    /** Never the free AI, which is too limited for this. */
+    override suspend fun divide(facts: JsonObject) = if (hasKey()) gemini.divide(facts) else super.divide(facts)
 }

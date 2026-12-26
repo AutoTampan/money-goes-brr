@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.ui.Route
+import app.moneygoesbrr.ui.month.MonthPicker
 import app.moneygoesbrr.ui.dayTitle
 import app.moneygoesbrr.ui.parts.Card
 import app.moneygoesbrr.ui.parts.Chip
@@ -36,12 +37,29 @@ import app.moneygoesbrr.ui.parts.EntryRow
 import app.moneygoesbrr.ui.parts.PageTitle
 import app.moneygoesbrr.ui.theme.palette
 import app.moneygoesbrr.ui.title
+import java.time.YearMonth
 
 @Composable
 fun EntriesScreen(model: EntriesViewModel, open: (Route) -> Unit, back: () -> Unit) {
-    val loaded by model.state.collectAsStateWithLifecycle()
+    val month by model.month.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        PageTitle(model.month.title(), back)
+        PageTitle(month.title(), back)
+        EntriesOfMonth(model, open)
+    }
+}
+
+/** The page of the bottom bar, where the month can change. */
+@Composable
+fun HistoryTab(model: EntriesViewModel, open: (Route) -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
+    val month by model.month.collectAsStateWithLifecycle()
+    MonthPicker(month, YearMonth.from(model.today)) { model.show(month.plusMonths(it)) }
+    EntriesOfMonth(model, open)
+}
+
+@Composable
+private fun EntriesOfMonth(model: EntriesViewModel, open: (Route) -> Unit) {
+    val loaded by model.state.collectAsStateWithLifecycle()
+    Column {
         val state = loaded ?: return@Column
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),

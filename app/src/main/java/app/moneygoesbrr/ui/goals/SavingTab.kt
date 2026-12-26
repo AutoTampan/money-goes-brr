@@ -60,17 +60,33 @@ import app.moneygoesbrr.ui.theme.palette
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
+private val tabs = listOf(
+    Triple(Tab.PLAN, "Plan", Icons.Pie), Triple(Tab.SAVING, "Saving", Icons.Target), Triple(Tab.HOME, "Home", Icons.Home),
+    Triple(Tab.ADVICE, "Advice", Icons.Chat), Triple(Tab.HISTORY, "History", Icons.List),
+)
+
+/** Home is a bigger round button in the middle. */
 @Composable
-fun BottomBar(tab: Tab, show: (Tab) -> Unit) = Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp)) {
-    listOf(Triple(Tab.HOME, "Home", Icons.Home), Triple(Tab.SAVING, "Saving", Icons.Target), Triple(Tab.ADVICE, "Advice", Icons.Chat)).forEach { (value, label, icon) ->
+fun BottomBar(tab: Tab, show: (Tab) -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    tabs.forEach { (value, label, icon) ->
         val on = value == tab
+        if (value == Tab.HOME) {
+            Box(Modifier.weight(1f), Alignment.Center) {
+                Pressable(
+                    { show(value) }, Modifier.size(54.dp), background = if (on) Red else palette.raised, description = label, selected = on,
+                ) { LineIcon(icon, tint = if (on) Color.White else palette.ink, size = 26.dp) }
+            }
+            return@forEach
+        }
         val pill by animateColorAsState(if (on) Red else Color.Transparent, tween(200), label = "tab")
         Pressable({ show(value) }, Modifier.weight(1f), shape = RoundedCornerShape(18.dp), selected = on) {
             Column(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
-                Box(Modifier.size(60.dp, 30.dp).background(pill, CircleShape), Alignment.Center) {
+                Box(Modifier.size(56.dp, 30.dp).background(pill, CircleShape), Alignment.Center) {
                     LineIcon(icon, tint = if (on) Color.White else palette.muted)
                 }
-                Text(label, color = if (on) palette.ink else palette.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = if (on) palette.ink else palette.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
     }

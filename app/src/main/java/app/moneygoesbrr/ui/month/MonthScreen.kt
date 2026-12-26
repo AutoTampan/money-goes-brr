@@ -84,6 +84,8 @@ import app.moneygoesbrr.ui.advice.ConsentDialog
 import app.moneygoesbrr.ui.advice.AdviceInput
 import app.moneygoesbrr.ui.advice.AdviceViewModel
 import app.moneygoesbrr.ui.advice.CHECK_UP
+import app.moneygoesbrr.ui.entries.EntriesViewModel
+import app.moneygoesbrr.ui.entries.HistoryTab
 import app.moneygoesbrr.ui.fullTitle
 import app.moneygoesbrr.ui.goals.BottomBar
 import app.moneygoesbrr.ui.goals.GoalAskCard
@@ -103,6 +105,10 @@ import app.moneygoesbrr.ui.parts.RoundButton
 import app.moneygoesbrr.ui.parts.TextAction
 import app.moneygoesbrr.ui.parts.cardShadow
 import app.moneygoesbrr.ui.parts.color
+import app.moneygoesbrr.ui.plan.PlanCard
+import app.moneygoesbrr.ui.plan.PlanTab
+import app.moneygoesbrr.ui.plan.PlanViewModel
+import app.moneygoesbrr.ui.plan.onHome
 import app.moneygoesbrr.ui.theme.Red
 import app.moneygoesbrr.ui.theme.palette
 import app.moneygoesbrr.ui.title
@@ -119,7 +125,9 @@ private val nothing = MonthSummary(0, 0, emptyList())
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MonthScreen(model: MonthViewModel, advice: AdviceViewModel, open: (Route) -> Unit) {
+fun MonthScreen(
+    model: MonthViewModel, advice: AdviceViewModel, plan: PlanViewModel, history: EntriesViewModel, open: (Route) -> Unit,
+) {
     val month by model.month.collectAsStateWithLifecycle()
     val totals by model.totals.collectAsStateWithLifecycle()
     val recorded by model.recorded.collectAsStateWithLifecycle()
@@ -132,10 +140,12 @@ fun MonthScreen(model: MonthViewModel, advice: AdviceViewModel, open: (Route) ->
     val goals by model.goals.collectAsStateWithLifecycle()
     val hasTotal by model.hasTotal.collectAsStateWithLifecycle()
     val tab by model.tab.collectAsStateWithLifecycle()
+    val planPage by plan.page.collectAsStateWithLifecycle()
     val hasNews = !recorded.isEmpty || model.asks.isNotEmpty() || model.unused.isNotEmpty()
 
     LifecycleResumeEffect(Unit) {
         model.refreshToday()
+        plan.refreshToday()
         onPauseOrDispose { }
     }
     // After Add, put the keyboard away and show what was saved.
@@ -171,6 +181,8 @@ fun MonthScreen(model: MonthViewModel, advice: AdviceViewModel, open: (Route) ->
     Column(behind.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar(tab, hidden, model::toggleHidden) { open(Route.Settings) }
         if (tab == Tab.ADVICE) AdviceChat(advice, model.today, Modifier.weight(1f))
+        else if (tab == Tab.HISTORY) HistoryTab(history, open, Modifier.weight(1f))
+        else if (tab == Tab.PLAN) Column(Modifier.weight(1f).verticalScroll(scroll)) { planPage?.let { PlanTab(plan, it, open) } }
         else Column(Modifier.weight(1f).verticalScroll(scroll)) {
             if (tab == Tab.HOME) {
                 val canSet = totals?.isCurrent == true
@@ -187,9 +199,16 @@ fun MonthScreen(model: MonthViewModel, advice: AdviceViewModel, open: (Route) ->
             Appearing(model.unsure != null) { UnsureCard(model) }
             Appearing(hasNews) { News(model, recorded, totals?.money, open) }
             if (tab == Tab.HOME) {
+                val card = planPage?.takeIf { it.onHome && totals?.isCurrent == true }
+                Appearing(card != null) {
+                    lastOf(card)?.let { Box(Modifier.padding(outside)) { PlanCard(it, open, { model.show(Tab.PLAN) }, plan::notNow) } }
+                }
                 Appearing(alert != null) { AlertCard(alert, model::closeAlert) }
                 totals?.let {
-                    if (it.latest.isNotEmpty()) Latest(it, open)
+                    if (it.latest.isNotEmpty()) Latest(it, open) {
+                        history.show(it.month)
+                        model.show(Tab.HISTORY)
+                    }
                     Categories(it, open) { model.ask(CHECK_UP) }
                 }
             } else {
@@ -197,7 +216,7 @@ fun MonthScreen(model: MonthViewModel, advice: AdviceViewModel, open: (Route) ->
             }
         }
         if (tab == Tab.ADVICE) AdviceInput(advice, open)
-        else InputArea(model, tab, goals?.firstOrNull()?.goal?.name, open)
+        else if (tab == Tab.HOME || tab == Tab.SAVING) InputArea(model, tab, goals?.firstOrNull()?.goal?.name, open)
         // The keyboard needs the room.
         if (!WindowInsets.isImeVisible) BottomBar(tab, model::show)
     }
@@ -212,11 +231,11 @@ fun MonthScreen(model: MonthViewModel, advice: AdviceViewModel, open: (Route) ->
 }
 
 @Composable
-private fun Latest(totals: MonthTotals, open: (Route) -> Unit) = Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+private fun Latest(totals: MonthTotals, open: (Route) -> Unit, onSeeAll: () -> Unit) = Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
     Card(Modifier.animateContentSize(), PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 6.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Heading("Latest")
-            TextAction("See all", { open(Route.Entries("${totals.month}")) })
+            TextAction("See all", onSeeAll)
         }
         totals.latest.forEach { (entry, category) -> EntryRow(entry, category, { open(Route.Form(entry.id)) }) }
     }
@@ -242,6 +261,8 @@ private fun TopBar(tab: Tab, hidden: Boolean, onHide: () -> Unit, onSettings: ()
                 }
                 Tab.SAVING -> append("Saving")
                 Tab.ADVICE -> append("Advice")
+                Tab.PLAN -> append("Plan")
+                Tab.HISTORY -> append("History")
             }
         },
         Modifier.semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Medium,
@@ -253,7 +274,7 @@ private fun TopBar(tab: Tab, hidden: Boolean, onHide: () -> Unit, onSettings: ()
 }
 
 @Composable
-private fun MonthPicker(month: YearMonth, current: YearMonth, move: (Long) -> Unit) = Row(
+internal fun MonthPicker(month: YearMonth, current: YearMonth, move: (Long) -> Unit) = Row(
     Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
 ) {
     RoundButton(Icons.Left, "Previous month", { move(-1) })

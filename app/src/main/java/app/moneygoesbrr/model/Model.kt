@@ -83,4 +83,5 @@ data class Snapshot(
     val repeats: List<Repeat> = emptyList(),
     /** Null in a backup from before there was a chat. */
     val chat: Chat? = null,
+    val plans: List<SalaryPlan> = emptyList(),
 )

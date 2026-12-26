@@ -46,7 +46,7 @@ data class Recorded(
 }
 
 /** The pages of the bottom bar. Home and Saving share the typing box and everything it shows. */
-enum class Tab { HOME, SAVING, ADVICE }
+enum class Tab { HOME, SAVING, ADVICE, PLAN, HISTORY }
 
 /** Why a saving line or an Undo did nothing. */
 sealed interface Notice {

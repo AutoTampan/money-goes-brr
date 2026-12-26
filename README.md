@@ -11,6 +11,10 @@ time it is opened on or after their day, and says so with an Undo. The form for 
 The Saving page holds goals. `add 100k to laptop` or `nabung 100rb` moves money from "your money" into a goal,
 and `take 50k from laptop` moves it back. The app only keeps count and never moves real money.
 
+The Plan page divides the salary from **Repeating money**, from payday to payday: with 50/30/20 or by hand, or with
+Gemini and your own key. It shows what is left of each part, and spending counts toward its part by itself. What is in no part
+is kept free. Money goes into a saving goal only when you tap **Put it in**. The History page lists every entry.
+
 The home screen widget shows the ring, how much of the money is spent this month and the largest categories. Its
 eye shows or hides the total. That starts hidden, and is separate from the eye in the app. To place it, open Settings and tap **Add home screen widget**, or pick it from the phone's widget list. Make
 it narrower to keep only the ring.
@@ -51,6 +55,9 @@ With your own key, the app uses Google's Gemini instead, without the limit of 20
 To read a line, the app sends only that line, the names of the categories and saving goals, and today's date. For
 a question in the advice chat, after asking once, it sends the chat, the total, this month's figures, the
 goals, and the entries that the AI looks up for that question. Older messages of a long chat are sent as short notes.
+To plan a salary, after asking
+once, it sends the salary, the bills that repeat, what you usually spend in each category, the goals, how the last plan went and
+the change you type. The free AI never gets these plans.
 On the free plan, Google uses what it gets to improve its products. The key is stored encrypted on the phone.
 
 ## Backup
@@ -58,7 +65,7 @@ On the free plan, Google uses what it gets to improve its products. The key is s
 Settings, **Backup and reset**, then **Save backup**. Choose Google Drive to keep the file off the phone. **Restore** replaces
 everything on the phone with the file. Files without a typed total, such as those from 1.0, count it from the entries. The Gemini key is not in the backup.
 
-Settings, **Backup and reset**, then **Delete all records** empties the app: entries, the total, the saving goals, the repeating money
+Settings, **Backup and reset**, then **Delete all records** empties the app: entries, the total, the saving goals, the repeating money, the salary plans
 and the advice chat. It asks first and
 can't be undone. Categories, the theme and the Gemini key stay.
 
