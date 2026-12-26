@@ -130,7 +130,7 @@ fun GeminiKeyScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) 
     var open by remember { mutableStateOf<KeyDialog?>(null) }
     val links = LocalUriHandler.current
     val close = { open = null }
-    SettingsPage("Gemini key", model, back, show, open, { dialog ->
+    SettingsPage("AI", model, back, show, open, { dialog ->
         when (dialog) {
             KeyDialog.KEY -> TextDialog(
                 "Gemini key", "Gemini key", "", "Paste your key",
@@ -148,8 +148,10 @@ fun GeminiKeyScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) 
         val hasKey = model.hasKey ?: return@SettingsPage
         Card(Modifier.animateContentSize(), PaddingValues(18.dp, 14.dp)) {
             Text(
-                (if (hasKey) "Key saved." else "The AI needs a free key from Google.") +
-                    " On the free plan, Google uses what you send it to improve its products.",
+                if (hasKey) "The app uses Gemini, with your own key. On the free plan, Google uses what you send it to " +
+                    "improve its products. Without the key, the app uses the free AI, which has a daily limit."
+                else "The app uses the free AI, which has a daily limit. With your own free key from Google, it uses " +
+                    "Gemini instead, and that limit doesn’t count.",
                 color = palette.muted, fontSize = 15.sp,
             )
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
@@ -160,7 +162,7 @@ fun GeminiKeyScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) 
                 PillButton(if (hasKey) "Change key" else "Add key", { open = KeyDialog.KEY }, Modifier.weight(1f), strong = !hasKey)
             }
         }
-        Card(padding = PaddingValues(start = 18.dp, top = 4.dp, end = 10.dp, bottom = 4.dp)) {
+        if (hasKey) Card(padding = PaddingValues(start = 18.dp, top = 4.dp, end = 10.dp, bottom = 4.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text("Model: ${model.modelName}", Modifier.weight(1f), color = palette.muted, fontSize = 15.sp)
                 TextAction("Edit", { open = KeyDialog.MODEL })

@@ -36,7 +36,23 @@ enum class LineKind { ENTRIES, QUESTION, UNSURE }
 /** What a typed line is. [entries] are what it records if it is not a question. */
 data class AiLine(val kind: LineKind, val entries: List<AiEntry>)
 
-enum class AiProblem { NO_KEY, BAD_KEY, NO_MODEL, LIMIT, UNREACHABLE, NO_ANSWER }
+/** The answer to reading a line, as the AI writes it. */
+@Serializable
+internal data class ReadLine(val kind: String, val entries: List<AiEntry>) {
+    // A kind it made up is as good as not knowing.
+    fun toModel() = AiLine(LineKind.entries.find { it.name == kind.trim().uppercase() } ?: LineKind.UNSURE, entries)
+}
+
+enum class AiProblem {
+    NO_KEY, BAD_KEY, NO_MODEL, LIMIT, UNREACHABLE, NO_ANSWER,
+    /** The person hasn't agreed to use the free AI yet. */
+    ASK_FIRST,
+    /** This phone has used its free questions for today. */
+    FREE_LIMIT,
+    /** Everyone together has used the free AI for today. */
+    FREE_USED_UP,
+    FREE_BUSY, FREE_OFF, TOO_LONG,
+}
 
 class AiException(val problem: AiProblem, cause: Throwable? = null) : Exception(problem.name, cause)
 

@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.moneygoesbrr.AppGraph
+import app.moneygoesbrr.Consent
 import app.moneygoesbrr.ai.AiException
 import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.model.ChatMessage
@@ -33,8 +34,8 @@ class AdviceViewModel(private val graph: AppGraph, private val saved: SavedState
     var problem by mutableStateOf<AiProblem?>(null)
         private set
 
-    /** Whether to ask first if the chat may send the records. The question waits in the box. */
-    var needsConsent by mutableStateOf(false)
+    /** What to ask first, before the chat may send the records. The question waits in the box. */
+    var needsConsent by mutableStateOf<Consent?>(null)
         private set
 
     private var asking: Job? = null
@@ -65,15 +66,13 @@ class AdviceViewModel(private val graph: AppGraph, private val saved: SavedState
 
     fun send() {
         val question = text.trim()
-        if (question.isEmpty() || pending != null) return
-        if (!graph.choices.chatAllowed) {
-            needsConsent = true
-            return
-        }
-        problem = null
-        pending = question
-        text = "" // The saved copy stays until there is an answer, in case Android closes the app.
+        if (question.isEmpty() || pending != null || asking?.isActive == true) return
         asking = viewModelScope.launch {
+            needsConsent = graph.missingConsent()
+            if (needsConsent != null) return@launch
+            problem = null
+            pending = question
+            text = "" // The saved copy stays until there is an answer, in case Android closes the app.
             try {
                 val answer = graph.advisor.ask(question)
                 // Until the list has it, or the question would blink.
@@ -90,12 +89,12 @@ class AdviceViewModel(private val graph: AppGraph, private val saved: SavedState
     }
 
     fun agree() {
-        graph.choices.chatAllowed = true
-        needsConsent = false
+        needsConsent?.let(graph::agree)
+        needsConsent = null
         send()
     }
 
-    fun refuse() { needsConsent = false }
+    fun refuse() { needsConsent = null }
 
     private companion object { const val TEXT = "question" }
 }

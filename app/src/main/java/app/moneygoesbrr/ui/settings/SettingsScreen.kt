@@ -46,7 +46,7 @@ fun SettingsScreen(model: SettingsViewModel, open: (Route) -> Unit, back: () -> 
             SettingsRow(Icons.Tag, "Categories", categories.size.takeIf { it > 0 }?.toString()) { open(Route.Categories) }
         }
         Rows {
-            SettingsRow(Icons.Key, "Gemini key", model.hasKey?.let { if (it) "Saved" else "Not added" }) { open(Route.GeminiKey) }
+            SettingsRow(Icons.Key, "AI", model.hasKey?.let { if (it) "Gemini" else "Free" }) { open(Route.GeminiKey) }
             SettingsRow(Icons.Up, "Backup and reset") { open(Route.Records) }
             // Only where the home screen can take a widget from here. On other phones, it is in the widget list.
             val context = LocalContext.current

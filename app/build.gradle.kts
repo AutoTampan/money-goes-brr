@@ -33,7 +33,15 @@ android {
             }
         }
     }
-    buildTypes { release { signingConfig = signingConfigs.getByName("release") } }
+    buildTypes {
+        release { signingConfig = signingConfigs.getByName("release") }
+        // For trying something on a phone: installs beside the real app, with its own records and no updates.
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".trial"
+            versionNameSuffix = "-test"
+        }
+    }
 
     buildFeatures { compose = true }
     compileOptions {
@@ -46,7 +54,7 @@ android {
     }
 }
 
-tasks.matching { it.name == "validateSigningRelease" }.configureEach {
+tasks.matching { it.name == "validateSigningRelease" || it.name == "validateSigningTrial" }.configureEach {
     val hasKey = signingFile.isPresent
     doFirst { check(hasKey) { "Set SIGNING_KEYSTORE and the other SIGNING_ values. See README.md." } }
 }

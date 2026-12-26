@@ -2,7 +2,6 @@ package app.moneygoesbrr.ai
 
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Chat
-import app.moneygoesbrr.model.Direction
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -47,24 +46,16 @@ class GeminiClient(
     ): AiLine {
         val answer = generate(readBody(line, categories, goals, today)).text()
         return try {
-            json.decodeFromString<Line>(answer).toModel()
+            json.decodeFromString<ReadLine>(answer).toModel()
         } catch (e: SerializationException) {
             throw AiException(AiProblem.UNREACHABLE, e)
         }
     }
 
     override suspend fun converse(request: ChatRequest, tool: suspend (String, JsonObject) -> JsonObject): String {
-        val contents = request.memory.messages.mapTo(mutableListOf()) {
-            if (it.mine) content("user", buildJsonObject { put("day", "${it.day}"); put("question", it.text) }.toString())
-            else content("model", it.text)
-        }
-        contents += content("user", buildJsonObject {
-            put("day", "${request.today}")
-            put("weekday", request.today.dayOfWeek.name.lowercase())
-            request.memory.notes?.let { put("notes", it.text) }
-            put("figures", request.figures)
-            put("question", request.question)
-        }.toString())
+        val contents = request.memory.messages
+            .mapTo(mutableListOf()) { content(if (it.mine) "user" else "model", it.told()) }
+        contents += content("user", request.told())
         repeat(MOST_ROUNDS) { round ->
             // The last round has to give an answer.
             val answer = generate(chatBody(contents, canUseTools = round < MOST_ROUNDS - 1))
@@ -90,20 +81,7 @@ class GeminiClient(
 
     override suspend fun summarize(chat: Chat): String = generate(buildJsonObject {
         put("systemInstruction", content(null, NOTES))
-        putJsonArray("contents") {
-            add(content("user", buildJsonObject {
-                chat.notes?.let { put("notes", it.text) }
-                putJsonArray("messages") {
-                    chat.messages.forEach {
-                        addJsonObject {
-                            put("day", "${it.day}")
-                            put("from", if (it.mine) "person" else "helper")
-                            put("text", it.text)
-                        }
-                    }
-                }
-            }.toString()))
-        }
+        putJsonArray("contents") { add(content("user", chat.told().toString())) }
     }).text()
 
     /** Sends one request and gives the content of the answer, which is empty when there is none. */
@@ -151,29 +129,11 @@ class GeminiClient(
         putJsonArray("parts") { addJsonObject { put("text", text) } }
     }
 
-    private fun readBody(line: String, categories: List<Category>, goals: List<String>, today: LocalDate): JsonObject {
-        fun names(direction: Direction) =
-            JsonArray(categories.filter { it.direction == direction }.map { JsonPrimitive(it.name) })
-        return buildJsonObject {
-            putJsonObject("systemInstruction") {
-                putJsonArray("parts") { addJsonObject { put("text", INSTRUCTION) } }
-            }
+    private fun readBody(line: String, categories: List<Category>, goals: List<String>, today: LocalDate) =
+        buildJsonObject {
+            put("systemInstruction", content(null, INSTRUCTION))
             putJsonArray("contents") {
-                addJsonObject {
-                    put("role", "user")
-                    putJsonArray("parts") {
-                        addJsonObject {
-                            put("text", buildJsonObject {
-                                put("today", "$today")
-                                put("weekday", today.dayOfWeek.name.lowercase())
-                                put("categories_out", names(Direction.OUT))
-                                put("categories_in", names(Direction.IN))
-                                put("goals", JsonArray(goals.map(::JsonPrimitive)))
-                                put("line", line)
-                            }.toString())
-                        }
-                    }
-                }
+                add(content("user", lineFacts(line, categories, goals, today).toString()))
             }
             putJsonObject("generationConfig") {
                 putJsonObject("responseFormat") {
@@ -184,7 +144,6 @@ class GeminiClient(
                 }
             }
         }
-    }
 
     private fun chatBody(contents: List<JsonObject>, canUseTools: Boolean) = buildJsonObject {
         put("systemInstruction", content(null, CHAT))
@@ -197,13 +156,9 @@ class GeminiClient(
 
     @Serializable private data class Answer(val candidates: List<Candidate> = emptyList())
     @Serializable private data class Candidate(val content: JsonObject? = null)
-    @Serializable private data class Line(val kind: String, val entries: List<AiEntry>) {
-        // A kind it made up is as good as not knowing.
-        fun toModel() = AiLine(LineKind.entries.find { it.name == kind.trim().uppercase() } ?: LineKind.UNSURE, entries)
-    }
 
-    private companion object {
-        val json = Json { ignoreUnknownKeys = true }
+    internal companion object {
+        private val json = Json { ignoreUnknownKeys = true }
 
         val INSTRUCTION = """
             You turn one typed line into entries for a personal money diary.
@@ -230,9 +185,6 @@ class GeminiClient(
               named. A weekday name means the most recent one, never a future one.
         """.trimIndent()
 
-        /** How often the AI may look something up for one answer, and then the answer itself. */
-        const val MOST_ROUNDS = 5
-
         val CHAT = """
             You are the money helper in a small personal money app in Indonesia. You have one ongoing chat with
             the person, and you know their records. Each of their messages is JSON. "question" is what they
@@ -250,9 +202,12 @@ class GeminiClient(
             - At most 100 words. Plain text, without bold or headings. Use a short list with "- " only when they
               ask for several things.
             - Friendly and honest. Don't scold.
-            - Write in the language of the question, English or Indonesian.
+            - Write in the language of the question. If "question" is in English, the whole answer is in English,
+              even when the records are in Indonesian. If it is in Indonesian, the whole answer is in Indonesian.
             - money_now does not include what is in "saving_goals". "needed_per_month" is what to save each
               month to reach a goal in time, and "on_track" compares it with what they save now.
+            - "amount_in_question_equals" says how many days of usual spending the thing they ask about costs. It
+              is not how long the money that is left will last.
             - "repeats_every_month" is money that comes in or goes out by itself each month. It is not in money_now
               until its "next" day.
             - If money_now is missing, say that setting "Your money" in the app gives a better answer.

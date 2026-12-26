@@ -8,6 +8,8 @@ import android.os.SystemClock
 import androidx.core.content.pm.PackageInfoCompat
 import app.moneygoesbrr.advice.Advisor
 import app.moneygoesbrr.ai.AiReader
+import app.moneygoesbrr.ai.ChosenAi
+import app.moneygoesbrr.ai.FreeAiClient
 import app.moneygoesbrr.ai.GeminiClient
 import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.ChatRepository
@@ -38,12 +40,16 @@ import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
+/** Who gets the records that an answer needs. */
+enum class Consent { GOOGLE, FREE_AI }
+
 /** The objects the whole app shares. */
 class AppGraph(
     db: AppDatabase,
     prefs: SharedPreferences,
     cipher: Cipher,
-    ai: (KeyStorage) -> AiReader,
+    gemini: (KeyStorage) -> AiReader,
+    freeAi: (ChoiceStorage) -> AiReader,
     val today: () -> LocalDate,
     val updater: Updater,
     /** The version people see, such as 1.2. */
@@ -53,10 +59,22 @@ class AppGraph(
     val keys = KeyStorage(prefs, cipher)
     val theme = ThemeStorage(prefs)
     val choices = ChoiceStorage(prefs)
-    val ai = ai(keys)
+    private val ai = ChosenAi({ keys.key() != null }, { choices.freeAiAllowed }, gemini(keys), freeAi(choices))
     val chat = ChatRepository(db)
-    val advisor = Advisor(repo, chat, this.ai, today)
-    val recorder = EntryRecorder(repo, this.ai, today)
+    val advisor = Advisor(repo, chat, ai, today)
+    val recorder = EntryRecorder(repo, ai, today)
+
+    /** What the person has to agree to before the next question in the chat, or null when they did. */
+    suspend fun missingConsent(): Consent? {
+        val google = keys.key() != null
+        val agreed = if (google) choices.chatAllowed else choices.freeAiAllowed
+        return if (agreed) null else if (google) Consent.GOOGLE else Consent.FREE_AI
+    }
+
+    fun agree(consent: Consent) = when (consent) {
+        Consent.GOOGLE -> choices.chatAllowed = true
+        Consent.FREE_AI -> choices.freeAiAllowed = true
+    }
 
     /** Records the repeating money whose day has come. Safe to call at any time and as often as needed. */
     suspend fun recordDue() = recording.withLock { recordNow() }
@@ -95,12 +113,20 @@ class MoneyApp : Application() {
             db = AppDatabase.open(this),
             prefs = getSharedPreferences("settings", Context.MODE_PRIVATE),
             cipher = KeystoreCipher,
-            ai = { keys ->
+            gemini = { keys ->
                 GeminiClient(
                     OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS)
                         .retryOnConnectionFailure(false).build(),
                     "https://generativelanguage.googleapis.com/".toHttpUrl(),
                     keys::key, keys::model,
+                )
+            },
+            freeAi = { choices ->
+                FreeAiClient(
+                    // The helper may try twice before it answers.
+                    OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS)
+                        .retryOnConnectionFailure(false).build(),
+                    FREE_AI.toHttpUrl(), choices::phoneCode,
                 )
             },
             today = LocalDate::now,
@@ -120,8 +146,8 @@ class MoneyApp : Application() {
     private val packageInfo get() = packageManager.getPackageInfo(packageName, 0)
 
     private fun updater(): Updater {
-        // A test build is signed with another key, so Android would refuse the update.
-        val testBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        // Android would refuse the update: a debug build has another key, and a trial build another id.
+        val testBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 || packageName.endsWith(".trial")
         val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
         return Updater(
             source = if (testBuild) null else UpdateClient(http, UPDATES.toHttpUrl()),
@@ -134,6 +160,9 @@ class MoneyApp : Application() {
     }
 
     private companion object {
+        /** Installed apps ask here, so it can't move. The code is in the helper folder. */
+        const val FREE_AI = "https://free-ai.money-goes-brr.workers.dev/"
+
         /** Installed apps look here, so it can't move. */
         const val UPDATES = "https://raw.githubusercontent.com/AutoTampan/money-goes-brr/main/updates/"
     }

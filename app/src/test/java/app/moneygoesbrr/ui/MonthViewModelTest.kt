@@ -22,7 +22,7 @@ class MonthViewModelTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val graph = AppGraph(
         AppDatabase.inMemory(context), context.getSharedPreferences("month", Context.MODE_PRIVATE),
-        FakeCipher, { FakeAi() }, { today }, FakeUpdates(context.cacheDir, MainScope()).updater, "1.2",
+        FakeCipher, { FakeAi() }, { FakeAi() }, { today }, FakeUpdates(context.cacheDir, MainScope()).updater, "1.2",
     )
 
     @Test fun followsTheCalendarIntoANewMonth() {

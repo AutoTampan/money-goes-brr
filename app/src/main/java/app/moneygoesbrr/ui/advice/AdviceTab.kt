@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.moneygoesbrr.Consent
 import app.moneygoesbrr.ui.Route
 import app.moneygoesbrr.ui.fullTitle
 import app.moneygoesbrr.ui.month.AddButton
@@ -133,11 +134,23 @@ fun AdviceInput(model: AdviceViewModel, open: (Route) -> Unit) = Column(Modifier
     }
 }
 
+/** Asked once for each AI, before it gets anything. */
 @Composable
-fun AdviceConsent(model: AdviceViewModel) = QuestionDialog(
-    "Before your first question",
-    "To answer, the AI gets this chat, your total, your saving goals, and the spending and income it looks up. That can " +
-        "include single entries, such as “coffee, Rp15.000”. On the free plan, Google can use what it gets to " +
-        "improve its products.",
-    "OK, ask", model::agree, model::refuse,
-)
+fun ConsentDialog(consent: Consent, onAgree: () -> Unit, onRefuse: () -> Unit) = when (consent) {
+    Consent.GOOGLE -> QuestionDialog(
+        "Before your first question",
+        "To answer, the AI gets this chat, $CHAT_SENDS On the free plan, Google can use what it gets to improve its products.",
+        "OK, ask", onAgree, onRefuse,
+    )
+    Consent.FREE_AI -> QuestionDialog(
+        "Use the free AI?",
+        "It reads lines the app can’t read by itself, and answers questions. For a line, it gets that line and the names " +
+            "of your categories and goals. To answer, it gets the advice chat, $CHAT_SENDS It runs on Cloudflare, which says it " +
+            "doesn’t keep this or train AI with it. There is a daily limit.",
+        "OK, use it", onAgree, onRefuse,
+    )
+}
+
+private const val CHAT_SENDS =
+    "your total, your saving goals, and the spending and income it looks up. That can include single entries, " +
+        "such as “coffee, Rp15.000”."

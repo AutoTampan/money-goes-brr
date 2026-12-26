@@ -29,7 +29,7 @@ class AdviceScreenTest {
 
     private fun tap(text: String) = compose.onNode(hasText(text) and hasClickAction()).performClick()
     private fun open(allowed: Boolean = true) {
-        app.graph.choices.chatAllowed = allowed
+        app.graph.choices.freeAiAllowed = allowed
         app.start()
         app.waitForText("Advice")
         tap("Advice")
@@ -65,15 +65,37 @@ class AdviceScreenTest {
         open(allowed = false)
         app.waitForText("How’s my month going?")
         tap("How’s my month going?")
-        app.waitForText("Before your first question")
+        app.waitForText("Use the free AI?")
         tap("Cancel")
-        app.waitUntilGone("Before your first question")
+        app.waitUntilGone("Use the free AI?")
         assertEquals(0, app.ai.asked.size)
         app.field("Ask about your money").assertTextContains("How’s my month going?")
         compose.onNodeWithContentDescription("Ask").performClick()
-        app.waitForText("OK, ask")
+        app.waitForText("OK, use it")
+        tap("OK, use it")
+        app.waitForText("Going well.")
+    }
+
+    /** Agreeing to one AI is not agreeing to the other. */
+    @Test fun asksAgainForGemini() {
+        runBlocking { app.graph.keys.setKey("my-secret") }
+        app.ai.advice = { "Going well." }
+        open()
+        ask("how is my month")
+        app.waitForText("Before your first question")
+        assertEquals(0, app.ai.asked.size)
         tap("OK, ask")
         app.waitForText("Going well.")
+        assertTrue(app.graph.choices.chatAllowed)
+    }
+
+    @Test fun saysWhenTheFreeQuestionsAreUsedUp() {
+        app.ai.advice = { throw AiException(AiProblem.FREE_LIMIT) }
+        open()
+        ask("can i buy shoes 300k")
+        app.waitForText("You’ve used your free questions for today.", substring = true)
+        tap("Use a key")
+        app.waitForText("Get a free key")
     }
 
     @Test fun aFailedQuestionStaysInTheBox() {
