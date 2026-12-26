@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -54,6 +53,7 @@ import app.moneygoesbrr.ui.month.AiProblemNote
 import app.moneygoesbrr.ui.parts.AppDialog
 import app.moneygoesbrr.ui.parts.Card
 import app.moneygoesbrr.ui.parts.Chip
+import app.moneygoesbrr.ui.parts.DialogBody
 import app.moneygoesbrr.ui.parts.DialogButtons
 import app.moneygoesbrr.ui.parts.DialogField
 import app.moneygoesbrr.ui.parts.Heading
@@ -289,7 +289,7 @@ private fun PartDialog(old: PlanPart?, facts: DivideFacts, model: DivideViewMode
             ))
             onClose()
         }
-        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+        DialogBody {
             Segments(listOf(false to "Spending", true to "Saving"), saving, { saving = it })
             DialogField(amount, { amount = it }, "Amount", "Rp500.000", ::save, number = true, transformation = RupiahTransformation)
             DialogField(name, { name = it }, "Name", usual, ::save)
