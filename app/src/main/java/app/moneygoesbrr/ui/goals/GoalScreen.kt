@@ -38,6 +38,7 @@ import app.moneygoesbrr.ui.fullTitle
 import app.moneygoesbrr.ui.parts.AppDialog
 import app.moneygoesbrr.ui.parts.Card
 import app.moneygoesbrr.ui.parts.Chip
+import app.moneygoesbrr.ui.parts.DialogBody
 import app.moneygoesbrr.ui.parts.DialogButtons
 import app.moneygoesbrr.ui.parts.DialogField
 import app.moneygoesbrr.ui.parts.Heading
@@ -116,12 +117,14 @@ private fun AmountDialog(title: String, most: Long?, onClose: () -> Unit, onSave
     val amount = readRupiahField(typed)
     val fits = amount != null && (most == null || amount <= most)
     val save = { if (amount != null && fits) { onSave(amount); onClose() } }
-    DialogField(typed, { typed = it }, "Amount", "Rp100.000", save, number = true, transformation = RupiahTransformation)
-    MoneyText(
-        if (most == null) "It leaves “Your money” and goes into this goal."
-        else "It goes back to “Your money”. This goal has ${formatRupiah(most)}.",
-        color = palette.muted, fontSize = 15.sp,
-    )
+    DialogBody {
+        DialogField(typed, { typed = it }, "Amount", "Rp100.000", save, number = true, transformation = RupiahTransformation)
+        MoneyText(
+            if (most == null) "It leaves “Your money” and goes into this goal."
+            else "It goes back to “Your money”. This goal has ${formatRupiah(most)}.",
+            color = palette.muted, fontSize = 15.sp,
+        )
+    }
     DialogButtons(onClose, "Save", save, ready = fits)
 }
 
@@ -137,19 +140,21 @@ private fun BuyDialog(
     var chosen by rememberSaveable { mutableLongStateOf(usual.id) }
     val price = readRupiahField(typed)
     val save = { if (price != null) { onBuy(price, chosen); onClose() } }
-    Text("What did it cost?", color = palette.muted)
-    DialogField(typed, { typed = it }, "Price", "Rp5.000.000", save, number = true, transformation = RupiahTransformation)
-    val left = progress.saved - (price ?: progress.saved)
-    MoneyText(
-        when {
-            left > 0 -> "Your savings pay for it, and ${formatRupiah(left)} goes back to “Your money”."
-            left < 0 -> "Your savings pay first, and ${formatRupiah(-left)} comes out of “Your money”."
-            else -> "Your savings pay for it."
-        },
-        color = palette.muted, fontSize = 15.sp,
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        categories.forEach { Chip(it.name, it.id == chosen, { chosen = it.id }) }
+    DialogBody {
+        Text("What did it cost?", color = palette.muted)
+        DialogField(typed, { typed = it }, "Price", "Rp5.000.000", save, number = true, transformation = RupiahTransformation)
+        val left = progress.saved - (price ?: progress.saved)
+        MoneyText(
+            when {
+                left > 0 -> "Your savings pay for it, and ${formatRupiah(left)} goes back to “Your money”."
+                left < 0 -> "Your savings pay first, and ${formatRupiah(-left)} comes out of “Your money”."
+                else -> "Your savings pay for it."
+            },
+            color = palette.muted, fontSize = 15.sp,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            categories.forEach { Chip(it.name, it.id == chosen, { chosen = it.id }) }
+        }
     }
     DialogButtons(onClose, "Save", save, ready = price != null)
 }

@@ -34,6 +34,7 @@ import app.moneygoesbrr.text.formatRupiah
 import app.moneygoesbrr.ui.form.RupiahTransformation
 import app.moneygoesbrr.ui.parts.AppDialog
 import app.moneygoesbrr.ui.parts.Card
+import app.moneygoesbrr.ui.parts.DialogBody
 import app.moneygoesbrr.ui.parts.DialogButtons
 import app.moneygoesbrr.ui.parts.Icons
 import app.moneygoesbrr.ui.parts.MoneyText
@@ -92,9 +93,11 @@ fun GoalFormScreen(model: GoalFormViewModel, back: () -> Unit, onDeleted: (Strin
     }
     if (deleting && fields != null) {
         AppDialog("Delete this goal?", { deleting = false }) {
-            MoneyText(
-                if (model.held > 0) "The ${formatRupiah(model.held)} in it goes back to “Your money”." else "It has no money in it.",
-            )
+            DialogBody {
+                MoneyText(
+                    if (model.held > 0) "The ${formatRupiah(model.held)} in it goes back to “Your money”." else "It has no money in it.",
+                )
+            }
             DialogButtons({ deleting = false }, "Delete", {
                 deleting = false
                 model.delete { onDeleted(fields.name.trim(), it) }
