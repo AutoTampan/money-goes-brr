@@ -41,7 +41,7 @@ class SettingsScreenTest {
     }
 
     private fun openCategories() = openPage("Categories", "Fun")
-    private fun openKey() = openPage("Gemini key", "Add key")
+    private fun openKey() = openPage("AI", "Add key")
     private fun openRecords() = openPage("Backup and reset", "Delete all records")
 
     private fun tap(text: String) {
@@ -103,7 +103,7 @@ class SettingsScreenTest {
         tap("Add key")
         app.field("Gemini key").performTextInput("my-secret")
         tap("Save")
-        app.waitForText("Key saved.", substring = true)
+        app.waitForText("The app uses Gemini, with your own key.", substring = true)
         assertEquals("my-secret", runBlocking { app.graph.keys.key() })
         compose.onNodeWithText("my-secret", substring = true).assertDoesNotExist()
         tap("Change key")
@@ -114,13 +114,13 @@ class SettingsScreenTest {
     }
 
     @Test fun theListSaysHowThingsAreSet() {
-        openPage("Gemini key", "Add key")
+        openPage("AI", "Add key")
         tap("Add key")
         app.field("Gemini key").performTextInput("my-secret")
         tap("Save")
         app.waitForText("Change key")
         compose.onNodeWithContentDescription("Back").performClick()
-        app.waitForText("Saved")
+        app.waitForText("Gemini")
         app.waitForText("9") // Categories.
         compose.onNodeWithText("None").assertExists() // Repeating money.
     }

@@ -32,12 +32,21 @@ Version 1.1 and older can't do this, so install 1.2 over them by hand once.
 The records stay. Don't uninstall first, because that deletes them. To check for updates, the app only reads a file
 from this repository. It sends nothing about you or your money.
 
-## Gemini key
+## AI
 
-Simple lines work without it. For messier sentences, the app asks Google's Gemini:
+Simple lines are read on the phone, without AI. For messier sentences and for questions, the app uses a free AI, after
+asking once. It has a limit of 20 questions a day for each phone, and one for everyone together. Both start again at
+00:00 UTC, which is 07:00 in Jakarta.
 
-1. In the app, open Settings, then **Gemini key**, and tap **Get a free key**. Sign in and create a key.
-2. Copy it, go back to the app, tap **Add** and paste it.
+The free AI is Google's Gemma, run by Cloudflare. The app reaches it through the small helper in [helper](helper), which
+adds the instructions and keeps the limits. The helper gets the same things as Gemini below. It doesn't save them, only
+how much was used that day, under scrambled codes for the phone and the internet connection. Cloudflare says that it
+doesn't keep them or train AI on them.
+
+With your own key, the app uses Google's Gemini instead, without the limit of 20:
+
+1. In the app, open Settings, then **AI**, and tap **Get a free key**. Sign in and create a key.
+2. Copy it, go back to the app, tap **Add key** and paste it.
 
 To read a line, the app sends only that line, the names of the categories and saving goals, and today's date. For
 a question in the advice chat, after asking once, it sends the chat, the total, this month's figures, the
@@ -53,6 +62,14 @@ Settings, **Backup and reset**, then **Delete all records** empties the app: ent
 and the advice chat. It asks first and
 can't be undone. Categories, the theme and the Gemini key stay.
 
+## The helper
+
+It is the Cloudflare Worker `free-ai`. `npm ci && npm test` in `helper` tests it with a stand-in for the AI, and
+`npx wrangler deploy` puts it online. In the Cloudflare dashboard, its variables work without an app update: set
+`ENABLED` to `no` to switch the free AI off, or change `PER_PHONE`. Change them in `helper/wrangler.jsonc` too, because the next deploy
+uses that file. The instructions for the AI are the same as in `GeminiClient.kt`, and a test checks that. The app can't
+follow the helper to another address.
+
 ## Building
 
     ./gradlew testDebugUnitTest lintDebug assembleDebug
@@ -65,6 +82,7 @@ the file), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWO
 
 It builds and checks the app and puts it in `updates`. Phones get the update once that folder is merged to `main`.
 
+- `./gradlew assembleTrial` makes "MGB test", which installs beside the real app with its own records.
 - Installed apps read `updates/latest.json` on `main`. Don't move or rename the folder, the branch or the repository.
 - Never change `applicationId` or the signing key: Android would refuse the update.
 - After changing a database table, raise the database version and add a migration.

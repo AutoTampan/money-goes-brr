@@ -27,7 +27,7 @@ class MoneyFactsTest {
 
     @Test fun worksOutThePurchase() {
         assertEquals("Rp1.250.000", fact("money_left_if_spent"))
-        assertEquals("about 17", fact("amount_in_days_of_usual_spending"))
+        assertEquals("about 17 days of usual spending", fact("amount_in_question_equals"))
         assertEquals("23%", fact("share_of_money_spent_this_month"))
         assertEquals("Rp48.000", fact("saved_by_cutting_biggest_category_by_a_fifth"))
         assertEquals("-Rp450.000", fact("money_left_if_spent", "can i buy a phone 2jt"))
@@ -36,7 +36,7 @@ class MoneyFactsTest {
     @Test fun leavesOutWhatItDoesNotKnow() {
         assertNull(fact("money_now", money = null))
         assertNull(fact("money_left_if_spent", money = null))
-        assertNull(fact("amount_in_days_of_usual_spending", usual = null))
+        assertNull(fact("amount_in_question_equals", usual = null))
         assertNull(fact("amount_in_question", "how is my month"))
     }
 

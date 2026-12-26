@@ -1,8 +1,8 @@
 {
-  "versionCode": 10,
-  "versionName": "1.7",
-  "file": "money-goes-brr-1.7.apk",
-  "size": 10850859,
-  "sha256": "9284e62c87c7344548697d05026b82387480c87bc839cefbadfa18f40706e56a",
-  "notes": "New: an Advice page that knows your account, money that repeats every month, a home screen widget and tidier settings."
+  "versionCode": 11,
+  "versionName": "1.8",
+  "file": "money-goes-brr-1.8.apk",
+  "size": 10867239,
+  "sha256": "d4cfca6171dc03bf885d8e59df39500487f8e4d7a72a58ca2876d9f6ffc5c41e",
+  "notes": "Ask the AI without a Google key, 20 questions a day for free."
 }

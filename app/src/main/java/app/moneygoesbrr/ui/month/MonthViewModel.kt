@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.moneygoesbrr.AppGraph
+import app.moneygoesbrr.Consent
 import app.moneygoesbrr.advice.Alert
 import app.moneygoesbrr.advice.AlertKind
 import app.moneygoesbrr.advice.alertFor
@@ -150,6 +151,21 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
     var busy by mutableStateOf(false)
         private set
 
+    /** Whether to ask first if the free AI may read the line. */
+    var needsConsent by mutableStateOf(false)
+        private set
+
+    /** What to do once the person agreed. */
+    private var again: () -> Unit = {}
+
+    fun agree() {
+        graph.agree(Consent.FREE_AI)
+        needsConsent = false
+        again()
+    }
+
+    fun refuse() { needsConsent = false }
+
     init { viewModelScope.launch { graph.resets.drop(1).collect { forgetAll() } } }
 
     /** After a reset, nothing about the old records stays on screen. */
@@ -199,6 +215,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
     private fun add(spent: Boolean) {
         val line = text
         if (line.isBlank()) return
+        again = { add(spent) }
         work {
             unsure = null
             when (val result = graph.recorder.record(line, spent)) {
@@ -222,7 +239,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
 
     /** Says why nothing was saved. The text stays in the box. */
     private fun explain(result: RecordResult) = when (result) {
-        is RecordResult.AiFailed -> problem = result.problem
+        is RecordResult.AiFailed -> if (result.problem == AiProblem.ASK_FIRST) needsConsent = true else problem = result.problem
         is RecordResult.NotEnough -> notice = Notice.NotEnough(result.goal, result.has)
         RecordResult.NoGoal -> notice = Notice.NoGoal
         is RecordResult.Done, RecordResult.Question, RecordResult.Unsure -> error("Handled by the caller")
@@ -249,6 +266,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
 
     fun answer(open: OpenAsk, typed: String) {
         val amount = readAmount(typed) ?: return
+        again = { answer(open, typed) }
         work { finish(open, graph.recorder.answer(open.ask, amount)) }
     }
 
