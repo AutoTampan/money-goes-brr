@@ -1,4 +1,4 @@
-import { CHAT, NOTES, READ } from "./prompts.js";
+import { CHAT, NOTES, READ, REMINDER } from "./prompts.js";
 import { LINE, TOOLS } from "./tools.js";
 
 export { Limits } from "./limits.js";
@@ -120,8 +120,12 @@ function read(body) {
 function chat(body) {
   const { messages } = body;
   if (!Array.isArray(messages) || !messages.length || messages.length > MOST_MESSAGES) throw new Refused(400, "bad");
+  const told = messages.map(message);
+  const newest = told.findLast((it) => it.role === "user");
+  if (!newest) throw new Refused(400, "bad");
+  newest.content = JSON.stringify({ ...JSON.parse(newest.content), reminder: REMINDER });
   return {
-    messages: [{ role: "system", content: CHAT }, ...messages.map(message)],
+    messages: [{ role: "system", content: CHAT }, ...told],
     tools: TOOLS,
     tool_choice: body.last === true ? "none" : "auto",
     max_tokens: 600,

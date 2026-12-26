@@ -197,6 +197,8 @@ class GeminiClient(
               chat may be out of date. For how things are now, trust only "figures" and the tools.
             - "figures" covers this month. For anything else, such as another month, one shop, one kind of
               thing or a list of entries, use look_up. Look before you say you don't know.
+            - Look again for every new question about entries. An earlier answer in the chat may be about
+              another month or only a part of them.
             - Use only amounts from "figures", the tools and what the person wrote, written like Rp15.000.
               Never calculate, estimate or round an amount yourself. Use calculate for every sum.
             - At most 100 words. Plain text, without bold or headings. Use a short list with "- " only when they

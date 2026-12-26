@@ -45,6 +45,14 @@ test("answers with fixed instructions and thinking off", async () => {
   assert.equal(options.rejectIfBusy, true);
 });
 
+test("reminds the AI to look things up again for the newest question", async () => {
+  await send("/chat", { messages: [said("coffee?"), { role: "assistant", content: "Rp1." }, said("in total?")] });
+  const [, old, , newest] = (await seen())[0].input.messages.map((it) => it.content);
+  assert.equal(JSON.parse(old).reminder, undefined);
+  assert.equal(JSON.parse(newest).question, "in total?");
+  assert.match(JSON.parse(newest).reminder, /^The amounts in earlier answers are not enough .* figures has the exact/);
+});
+
 test("looking things up is part of one question", async () => {
   const question = randomUUID();
   const first = await chat("look", { question });
