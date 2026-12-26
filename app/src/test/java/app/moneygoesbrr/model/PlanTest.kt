@@ -71,7 +71,7 @@ class PlanTest {
         )
         val progress = progressOf(plan, entries, moves, listOf(laptop))
         assertEquals(listOf(1_200_000L, 150_000L, 600_000L, 100_000L), progress.parts.map { it.used })
-        assertEquals(700_000L to 30_000L, plan.free to progress.freeUsed)
+        assertEquals(700_000L to 30_000L, progress.free to progress.freeUsed)
         assertEquals(300_000L + 1_350_000 + 200_000 + 670_000, progress.left)
         assertEquals(17L, progress.daysToGo(day("2027-01-08")))
         assertEquals(listOf(false, false, true, false), progressOf(plan, entries, moves, listOf(laptop.copy(closed = true))).parts.map { it.ended })
@@ -96,6 +96,54 @@ class PlanTest {
         assertEquals(plan, next.last?.plan)
         // Payday moved to the 20th, but those days are in the last plan.
         assertEquals(day("2027-01-25"), state("2027-01-26", repeat("2027-02-20", 20)).pay?.from)
+    }
+
+    @Test fun aRepeatMadeLaterFindsTheSalaryThatCame() {
+        val came = entry(salary, 2_000_000, "2026-12-01")
+        // Made on the 26th, so it is first recorded in January.
+        val late = repeat("2027-01-26", 26, 2_000_000)
+        assertEquals(Pay(2_000_000, day("2026-12-01"), day("2027-01-26"), true), pay("2026-12-26", listOf(late), came))
+        // On payday itself, before the repeat is recorded, the old salary is over.
+        assertEquals(day("2026-12-26"), pay("2026-12-26", listOf(late.copy(next = day("2026-12-26"))), came)?.from)
+    }
+
+    private fun state(entries: List<Entry>, plans: List<SalaryPlan> = emptyList(), repeats: List<Repeat> = emptyList(), moves: List<GoalMove> = emptyList()) =
+        planState(day("2026-12-26"), plans, repeats, entries, categories, moves, listOf(laptop))
+
+    @Test fun aPlanPartWayDividesOnlyWhatIsLeft() {
+        val entries = listOf(entry(salary, 2_000_000, "2026-12-01"), entry(food, 1_300_000, "2026-12-10"), entry(food, 9, "2026-11-30"))
+        val saved = GoalMove(1, 5, 100_000, day("2026-12-11"), 3)
+        val new = state(entries, moves = listOf(saved))
+        assertEquals(Gone(mapOf(food.id to 1_300_000L), 100_000), new.gone)
+        assertEquals(600_000, new.toDivide)
+
+        val started = SalaryPlan(day("2026-12-01"), day("2027-01-01"), 2_000_000, listOf(
+            PlanPart("Food", 400_000, setOf(food.id)), PlanPart("Laptop", 100_000, saving = true, goalId = 5),
+        ), startedAt = ids)
+        val later = entries + entry(food, 50_000, "2026-12-26")
+        val now = state(later, listOf(started), moves = listOf(saved)).now!!
+        assertEquals(listOf(50_000L, 0L), now.parts.map { it.used })
+        assertEquals(1_400_000L to 100_000L, now.gone.total to now.free)
+        assertEquals(450_000L, now.left)
+        // Correcting something from before changes what was kept free.
+        assertEquals(400_000L, progressOf(started, later.map { if (it.amount == 1_300_000L) it.copy(amount = 1_000_000) else it }, listOf(saved), listOf(laptop)).free)
+        // It isn't one to use again for a whole salary.
+        assertNull(planState(day("2027-01-02"), listOf(started), emptyList(), later, categories, listOf(saved), listOf(laptop)).last)
+    }
+
+    @Test fun afterAWholePlanEverythingCounts() {
+        val before = SalaryPlan(day("2026-11-25"), day("2026-12-25"), 5_000_000, listOf(PlanPart("Food", 9, setOf(food.id))))
+        val state = state(listOf(entry(salary, 5_000_000, "2026-12-25"), entry(food, 15_000, "2026-12-25")), listOf(before))
+        assertEquals(5_000_000, state.toDivide)
+    }
+
+    @Test fun asksWhichMoneyIsTheSalary() {
+        val masuk = entry(otherIn, 2_000_000, "2026-12-01")
+        val shoes = entry(otherIn, 250_000, "2026-12-14")
+        val entries = listOf(shoes, masuk, entry(otherIn, 3_000_000, "2026-11-20"), entry(food, 5, "2026-12-15"))
+        assertEquals(listOf(masuk, shoes), state(entries).maybeSalary)
+        assertEquals(listOf(masuk), state(entries, repeats = listOf(repeat("2027-01-25", amount = 2_000_000))).maybeSalary)
+        assertEquals(emptyList<Entry>(), state(entries + entry(salary, 100, "2026-12-02")).maybeSalary)
     }
 
     @Test fun theSimpleSplitAlwaysAddsUp() {

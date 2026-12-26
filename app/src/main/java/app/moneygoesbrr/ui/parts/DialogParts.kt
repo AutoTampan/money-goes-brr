@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,8 +16,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,10 +38,11 @@ import app.moneygoesbrr.ui.theme.palette
 
 /**
  * A card over a dimmed page. It is part of the page, not a window of its own, so it can
- * move in and out smoothly. A tap outside or the back gesture closes it.
+ * move in and out smoothly. A tap outside or the back gesture closes it. It stays above the
+ * keyboard, so everything but the buttons belongs in a [DialogBody], which scrolls when there is little room.
  */
 @Composable
-fun AppDialog(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+fun AppDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
@@ -49,10 +53,16 @@ fun AppDialog(title: String, onClose: () -> Unit, content: @Composable () -> Uni
     ) {
         Card(Modifier.widthIn(max = 420.dp).pointerInput(Unit) { detectTapGestures { } }, PaddingValues(20.dp)) {
             Heading(title)
-            Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) { content() }
+            Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp), content = content)
         }
     }
 }
+
+/** The part of an [AppDialog] that scrolls, so that the buttons under it always fit. */
+@Composable
+fun ColumnScope.DialogBody(content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp), content = content,
+)
 
 @Composable
 fun DialogButtons(
@@ -95,6 +105,6 @@ fun DialogField(
 @Composable
 fun QuestionDialog(title: String, question: String, action: String, onYes: () -> Unit, onClose: () -> Unit) =
     AppDialog(title, onClose) {
-        Text(question)
+        DialogBody { Text(question) }
         DialogButtons(onClose, action, onYes)
     }

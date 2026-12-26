@@ -28,3 +28,14 @@ Pictures: `docs/screens/salary-dividing.png`, `salary-tracking.png` and `new-bar
    themselves. Chosen.
 2. Keep a balance for each part and change it with every entry: faster to read, but it goes wrong with every edit or restore.
 3. A monthly limit for each category: simplest, but it can't hold goals or a part with two categories.
+
+## Starting part-way (2.1)
+
+- A first plan divides only what is left: the salary, less what was spent and put into goals since it came. `startedAt` on the plan
+  remembers when that was, so entries recorded before it stay out of the parts, also after they are corrected.
+- After a plan for a whole salary, everything since payday counts in the parts, as before. A plan that started part-way isn't
+  offered as "Same as last time", because its parts are too small.
+- When no money is recorded as the salary, the Plan page shows what came in during the last month and asks which one it is.
+- A repeat made after the salary came finds that salary.
+- A salary that is all spent can't be divided, and the page says so.
+- A plan can be deleted under Edit, with Undo. Home then stops asking until there is a new plan.

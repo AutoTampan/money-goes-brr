@@ -1,5 +1,6 @@
 package app.moneygoesbrr.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 @Entity(tableName = "plans")
 data class PlanRow(
     @PrimaryKey val fromDay: LocalDate, val untilDay: LocalDate, val salary: Long, val parts: List<PlanPart>,
+    @ColumnInfo(defaultValue = "0") val startedAt: Long,
 )
 
 @Dao
@@ -25,6 +27,9 @@ interface PlanDao {
     suspend fun allPlans(): List<PlanRow>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setPlans(plans: List<PlanRow>)
+
+    @Query("DELETE FROM plans WHERE fromDay = :from")
+    suspend fun deletePlan(from: LocalDate)
 
     @Query("DELETE FROM plans")
     suspend fun deleteAllPlans()

@@ -57,6 +57,16 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         skippedNow.value = from?.toString()
     }
 
+    private val planAsksNow = MutableStateFlow(prefs.getBoolean(PLAN_ASKS, true))
+
+    /** Whether Home asks to divide a new salary. Not after someone deleted their plan, until they make one again. */
+    val planAsks: StateFlow<Boolean> = planAsksNow.asStateFlow()
+
+    fun setPlanAsks(value: Boolean) {
+        prefs.edit { putBoolean(PLAN_ASKS, value) }
+        planAsksNow.value = value
+    }
+
     /** Whether the person agreed that the free AI gets what it needs, for the chat and for lines it reads. */
     var freeAiAllowed: Boolean
         get() = prefs.getBoolean(FREE_AI, false)
@@ -100,6 +110,7 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         const val FREE_AI = "free_ai_allowed"
         const val PHONE = "phone_code"
         const val PLAN = "plan_allowed"
+        const val PLAN_ASKS = "plan_asks"
         const val SKIPPED = "skipped_plan"
         const val CHAT = "chat_allowed"
         const val CLOSED = "closed_alerts"

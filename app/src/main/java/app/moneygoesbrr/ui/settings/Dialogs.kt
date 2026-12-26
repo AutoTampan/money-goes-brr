@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.sp
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.ui.parts.AppDialog
+import app.moneygoesbrr.ui.parts.DialogBody
 import app.moneygoesbrr.ui.parts.DialogButtons
 import app.moneygoesbrr.ui.parts.DialogField
 import app.moneygoesbrr.ui.parts.PillButton
@@ -29,8 +30,10 @@ fun TextDialog(
     var value by remember { mutableStateOf(start) }
     val ready = !secret || value.isNotBlank()
     val save = { if (ready) { onSave(value); onClose() } }
-    DialogField(value, { value = it }, label, placeholder, save, secret)
-    Text(help, color = palette.muted, fontSize = 15.sp)
+    DialogBody {
+        DialogField(value, { value = it }, label, placeholder, save, secret)
+        Text(help, color = palette.muted, fontSize = 15.sp)
+    }
     DialogButtons(onClose, "Save", save, ready) {
         if (onRemove != null) PillButton("Remove", { onRemove(); onClose() })
     }
@@ -53,20 +56,22 @@ fun CategoryDialog(category: Category?, model: SettingsViewModel, onClose: () ->
     }
     if (deleting && category != null) {
         AppDialog("Delete “${category.name}”?", onClose) {
-            Text("Its entries will move to Other.")
+            DialogBody { Text("Its entries will move to Other.") }
             DialogButtons(onClose, "Delete", { model.deleteCategory(category.id); onClose() })
         }
         return
     }
     AppDialog(if (category == null) "New category" else "Edit category", onClose) {
-        if (category == null) {
-            Segments(
-                listOf(Direction.OUT to "Money out", Direction.IN to "Money in"), direction, { direction = it },
-            )
-        }
-        DialogField(name, { name = it; problem = null }, "Name", "Name", save)
-        AnimatedContent(problem, label = "problem") { text ->
-            if (text != null) Text(text, color = palette.accentText, fontSize = 15.sp)
+        DialogBody {
+            if (category == null) {
+                Segments(
+                    listOf(Direction.OUT to "Money out", Direction.IN to "Money in"), direction, { direction = it },
+                )
+            }
+            DialogField(name, { name = it; problem = null }, "Name", "Name", save)
+            AnimatedContent(problem, label = "problem") { text ->
+                if (text != null) Text(text, color = palette.accentText, fontSize = 15.sp)
+            }
         }
         DialogButtons(onClose, "Save", save) {
             if (category != null) PillButton("Delete", { deleting = true })

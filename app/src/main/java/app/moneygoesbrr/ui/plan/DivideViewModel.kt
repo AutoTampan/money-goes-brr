@@ -13,6 +13,7 @@ import app.moneygoesbrr.ai.AiException
 import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Direction
+import app.moneygoesbrr.model.Gone
 import app.moneygoesbrr.model.GoalProgress
 import app.moneygoesbrr.model.Pay
 import app.moneygoesbrr.model.PlanPart
@@ -31,11 +32,17 @@ import kotlinx.serialization.json.Json
 /** Where the parts come from. */
 enum class Way { AI, SIMPLE, HAND }
 
-/** What dividing needs to know. [editing] is true for a plan that is already in use. */
+/**
+ * What dividing needs to know. [gone] is already spent, and can't be divided. [startedAt] is when a plan in use started,
+ * and is null for a new one.
+ */
 data class DivideFacts(
     val pay: Pay, val last: PlanProgress?, val categories: List<Category>, val goals: List<GoalProgress>, val hasKey: Boolean,
-    val editing: Boolean,
-)
+    val gone: Gone, val startedAt: Long?,
+) {
+    val editing: Boolean get() = startedAt != null
+    val toDivide: Long get() = pay.amount - gone.total
+}
 
 /**
  * What the person has now. [before] is what the last change by typing replaced. [reviewing] shows how the last
@@ -68,7 +75,7 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
     /** What the person made each way, so trying another way loses nothing. */
     private val made = mutableMapOf<Way, DivideDraft>()
 
-    val free: Long get() = (facts?.pay?.amount ?: 0) - draft?.parts.orEmpty().total
+    val free: Long get() = (facts?.toDivide ?: 0) - draft?.parts.orEmpty().total
 
     init { viewModelScope.launch { load() } }
 
@@ -83,7 +90,7 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
         val hasKey = graph.keys.key() != null
         val loaded = DivideFacts(
             pay, state.last, graph.repo.categories().first().filter { it.direction == Direction.OUT },
-            graph.repo.goals().first(), hasKey, editing = plan != null,
+            graph.repo.goals().first(), hasKey, state.now?.gone ?: state.gone, plan?.startedAt,
         )
         facts = loaded
         if (draft != null) return
@@ -109,7 +116,7 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
     }
 
     private fun simple(facts: DivideFacts) =
-        DivideDraft(Way.SIMPLE, simpleSplit(facts.pay.amount, facts.categories, facts.goals))
+        DivideDraft(Way.SIMPLE, simpleSplit(facts.toDivide, facts.categories, facts.goals))
 
     private fun keep(value: DivideDraft) {
         draft = value
@@ -143,7 +150,7 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
     private fun askForPlan() {
         val facts = facts ?: return
         ask {
-            val plan = graph.planner.plan(facts.pay, facts.last)
+            val plan = graph.planner.plan(facts.pay, facts.last, gone = facts.gone)
             keep(DivideDraft(Way.AI, plan.parts, message = plan.message, reviewing = draft?.reviewing == true))
         }
     }
@@ -159,7 +166,7 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
             return
         }
         ask {
-            val plan: SuggestedPlan = graph.planner.plan(facts.pay, facts.last, PlanChange(wish, now.parts, now.earlier))
+            val plan: SuggestedPlan = graph.planner.plan(facts.pay, facts.last, PlanChange(wish, now.parts, now.earlier), facts.gone)
             text = ""
             keep(now.copy(
                 parts = plan.parts, before = now.parts, said = wish, message = plan.message.ifEmpty { "Done." },
@@ -205,18 +212,47 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
         val facts = facts ?: return
         val parts = sameAsLast(facts.last ?: return)
         asking?.cancel()
-        if (parts.total <= facts.pay.amount) return save(parts, done)
+        if (parts.total <= facts.toDivide) return save(parts, done)
         keep(DivideDraft(Way.HAND, parts))
     }
 
     private fun save(parts: List<PlanPart>, done: () -> Unit) {
-        val pay = facts?.pay ?: return
+        val facts = facts ?: return
+        val pay = facts.pay
         // Runs once. The page closes afterwards, and a second tap while it does must do nothing.
-        if (saving || parts.total > pay.amount) return
+        if (saving || parts.total > facts.toDivide) return
         saving = true
         viewModelScope.launch {
-            graph.repo.savePlan(SalaryPlan(pay.from, pay.until, pay.amount, parts))
+            // After a plan for a whole salary, everything since payday counts in the parts.
+            val started = facts.startedAt ?: if (facts.last != null) 0 else graph.repo.now()
+            graph.repo.savePlan(SalaryPlan(pay.from, pay.until, pay.amount, parts, started))
+            graph.choices.setPlanAsks(true)
             done()
+        }
+    }
+
+    /** Deletes the plan in use, and gives it as it was saved. Everything recorded stays. */
+    fun delete(done: (SalaryPlan) -> Unit) {
+        if (saving) return
+        saving = true
+        asking?.cancel()
+        viewModelScope.launch {
+            val plan = graph.repo.planState(graph.today()).first().now?.plan
+            if (plan != null) {
+                graph.repo.deletePlan(plan)
+                graph.choices.setPlanAsks(false)
+                done(plan)
+            }
+            saving = false
+        }
+    }
+
+    /** Called from the Undo message, after this page is gone. */
+    fun undoDelete(plan: SalaryPlan): suspend () -> Unit {
+        val graph = graph
+        return {
+            graph.repo.savePlan(plan)
+            graph.choices.setPlanAsks(true)
         }
     }
 

@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AutoTampan/money-goes-brr/raw/main/updates/money-goes-brr-2.0.apk"><img src="docs/readme/download.png" alt="Download for Android" width="280"></a><br>
-  <sub>Version 2.0 · 11 MB · Android 8 or newer · <a href="#install-it">How to install</a></sub>
+  <a href="https://github.com/AutoTampan/money-goes-brr/raw/main/updates/money-goes-brr-2.1.apk"><img src="docs/readme/download.png" alt="Download for Android" width="280"></a><br>
+  <sub>Version 2.1 · 11 MB · Android 8 or newer · <a href="#install-it">How to install</a></sub>
 </p>
 
 ## Just type it
@@ -36,7 +36,7 @@ If something is wrong, tap **Undo**, or tap the entry to change it.
   </tr>
   <tr>
     <td valign="top"><b>Home</b><br>How much money you have left, and what this month went to.</td>
-    <td valign="top"><b>Plan</b><br>Divide your salary with 50/30/20, by hand or with AI. Spending counts toward its part by itself.</td>
+    <td valign="top"><b>Plan</b><br>Divide your salary with 50/30/20, by hand or with AI. Started late? It finds your salary and leaves out what you already spent. New spending counts toward its part by itself. Delete the plan whenever you like: your records stay.</td>
     <td valign="top"><b>Saving</b><br>Goals, and how much to save each month to get there in time.</td>
   </tr>
   <tr>
@@ -67,7 +67,7 @@ If something is wrong, tap **Undo**, or tap the entry to change it.
 
 ## Install it
 
-1. On your Android phone, tap [**Download for Android**](https://github.com/AutoTampan/money-goes-brr/raw/main/updates/money-goes-brr-2.0.apk).
+1. On your Android phone, tap [**Download for Android**](https://github.com/AutoTampan/money-goes-brr/raw/main/updates/money-goes-brr-2.1.apk).
 2. Open the downloaded file. It ends in `.apk`, which is how Android apps are packed.
 3. If Android asks, allow your browser to install apps, then tap **Install**.
 

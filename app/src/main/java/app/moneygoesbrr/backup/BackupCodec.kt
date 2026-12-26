@@ -14,6 +14,7 @@ import app.moneygoesbrr.model.Repeat
 import app.moneygoesbrr.model.SalaryPlan
 import app.moneygoesbrr.model.Snapshot
 import app.moneygoesbrr.model.Total
+import app.moneygoesbrr.model.total
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.YearMonth
@@ -25,7 +26,7 @@ class BadBackupException(message: String, cause: Throwable? = null) : Exception(
 /** The backup file: JSON with every category, entry, goal, repeat and salary plan, the total and the advice chat, and never the Gemini key. */
 object BackupCodec {
     private const val APP = "money goes brr"
-    private const val VERSION = 6
+    private const val VERSION = 7
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
     // `app` and `version` have no defaults, so they are always written and always required.
@@ -38,7 +39,9 @@ object BackupCodec {
         val chat: SavedChat? = null, // New in version 5.
         val plans: List<SavedPlan> = emptyList(), // New in version 6.
     )
-    @Serializable private data class SavedPlan(val from: String, val until: String, val salary: Long, val parts: List<PlanPart>)
+    @Serializable private data class SavedPlan(
+        val from: String, val until: String, val salary: Long, val parts: List<PlanPart>, val startedAt: Long = 0, // New in version 7.
+    )
     /** [notes] cover the messages up to and including [notesUpTo]. */
     @Serializable private data class SavedChat(
         val messages: List<SavedMessage>, val notes: String? = null, val notesUpTo: Long = 0,
@@ -81,7 +84,7 @@ object BackupCodec {
                 chat.notes?.text, chat.notes?.upTo ?: 0,
             )
         },
-        snapshot.plans.map { SavedPlan("${it.from}", "${it.until}", it.salary, it.parts) },
+        snapshot.plans.map { SavedPlan("${it.from}", "${it.until}", it.salary, it.parts, it.startedAt) },
     ))
 
     /** Throws [BadBackupException] unless every record can be restored. */
@@ -107,7 +110,7 @@ object BackupCodec {
                     chat.notes?.let { ChatNotes(it, chat.notesUpTo) },
                 )
             },
-            file.plans.map { SalaryPlan(LocalDate.parse(it.from), LocalDate.parse(it.until), it.salary, it.parts) },
+            file.plans.map { SalaryPlan(LocalDate.parse(it.from), LocalDate.parse(it.until), it.salary, it.parts, it.startedAt) },
         ).also(::check)
     } catch (e: IllegalArgumentException) { // Includes broken JSON.
         throw BadBackupException(e.message.orEmpty(), e)
@@ -148,7 +151,7 @@ object BackupCodec {
     private fun checkPlans(plans: List<SalaryPlan>, goals: List<Goal>) {
         require(plans.distinctBy { it.from }.size == plans.size && plans.all { it.from < it.until }) { "Plan with wrong days" }
         plans.forEach { plan ->
-            require(plan.salary in 1..MAX_AMOUNT && plan.parts.all { it.amount in 1..MAX_AMOUNT } && plan.free >= 0) {
+            require(plan.salary in 1..MAX_AMOUNT && plan.parts.all { it.amount in 1..MAX_AMOUNT } && plan.parts.total <= plan.salary) {
                 "Plan out of range"
             }
             require(plan.parts.all { it.name.isNotBlank() }) { "Part without a name" }

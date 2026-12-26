@@ -1,8 +1,8 @@
 {
-  "versionCode": 13,
-  "versionName": "2.0",
-  "file": "money-goes-brr-2.0.apk",
-  "size": 10968707,
-  "sha256": "6829ab85f902929485bfd072f8ee6b82bcc41d77674bee108dc635988d818761",
-  "notes": "Divide your salary and see what's left of each part, plus a new bottom bar with Home in the middle."
+  "versionCode": 14,
+  "versionName": "2.1",
+  "file": "money-goes-brr-2.1.apk",
+  "size": 10985087,
+  "sha256": "2a57a44a4b7f1e283d40922a89cadcd0d9630c05394b100f99d465a675f0a3e2",
+  "notes": "Start a salary plan any time: it finds your salary and divides what is left. You can delete a plan. Pop-ups keep their buttons above the keyboard."
 }

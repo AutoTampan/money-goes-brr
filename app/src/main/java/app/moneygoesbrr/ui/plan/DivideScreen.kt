@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -28,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +46,7 @@ import app.moneygoesbrr.model.PlanProgress
 import app.moneygoesbrr.model.total
 import app.moneygoesbrr.text.formatRupiah
 import app.moneygoesbrr.text.readRupiahField
+import app.moneygoesbrr.ui.Message
 import app.moneygoesbrr.ui.Route
 import app.moneygoesbrr.ui.advice.Bubble
 import app.moneygoesbrr.ui.form.RupiahTransformation
@@ -54,6 +55,7 @@ import app.moneygoesbrr.ui.month.AiProblemNote
 import app.moneygoesbrr.ui.parts.AppDialog
 import app.moneygoesbrr.ui.parts.Card
 import app.moneygoesbrr.ui.parts.Chip
+import app.moneygoesbrr.ui.parts.DialogBody
 import app.moneygoesbrr.ui.parts.DialogButtons
 import app.moneygoesbrr.ui.parts.DialogField
 import app.moneygoesbrr.ui.parts.Heading
@@ -70,11 +72,12 @@ import app.moneygoesbrr.ui.theme.palette
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DivideScreen(model: DivideViewModel, open: (Route) -> Unit, back: () -> Unit) {
+fun DivideScreen(model: DivideViewModel, open: (Route) -> Unit, back: () -> Unit, show: (Message) -> Unit) {
     val facts = model.facts
     val draft = model.draft
     // Null while no part is open. A part without a name is a new one.
     var changing by remember { mutableStateOf<PlanPart?>(null) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val focus = LocalFocusManager.current
     LaunchedEffect(draft?.said) {
@@ -87,7 +90,7 @@ fun DivideScreen(model: DivideViewModel, open: (Route) -> Unit, back: () -> Unit
         model.refresh()
         onPauseOrDispose { }
     }
-    val behind = if (changing != null || model.needsConsent) Modifier.clearAndSetSemantics { } else Modifier
+    val behind = if (changing != null || deleting || model.needsConsent) Modifier.clearAndSetSemantics { } else Modifier
     Column(behind.fillMaxSize().safeDrawingPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { PageTitle(if (facts?.editing == true) "Edit plan" else "Divide salary", back) }
@@ -111,7 +114,8 @@ fun DivideScreen(model: DivideViewModel, open: (Route) -> Unit, back: () -> Unit
             return@Column
         }
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.padding(horizontal = 4.dp)) {
+            if (facts.gone.total > 0) SalaryCard(facts)
+            else Column(Modifier.padding(horizontal = 4.dp)) {
                 Text("Salary", color = palette.muted)
                 MoneyText(formatRupiah(facts.pay.amount), fontSize = 34.sp, maxLines = 1)
             }
@@ -144,19 +148,36 @@ fun DivideScreen(model: DivideViewModel, open: (Route) -> Unit, back: () -> Unit
                     Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     color = if (model.free < 0) warning else palette.muted, fontSize = 15.sp,
                 )
-                PillButton(
-                    "Use this plan", { model.use(back) }, Modifier.fillMaxWidth(), strong = true,
-                    enabled = !model.busy && draft.parts.isNotEmpty() && model.free >= 0, height = 54.dp,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (facts.editing) PillButton("Delete plan", { deleting = true }, height = 54.dp)
+                    PillButton(
+                        if (facts.editing) "Save" else "Use this plan", { model.use(back) }, Modifier.weight(1f), strong = true,
+                        enabled = !model.busy && draft.parts.isNotEmpty() && model.free >= 0, height = 54.dp,
+                    )
+                }
             }
         }
     }
     changing?.let { part ->
         PartDialog(part.takeIf { it != NEW }, facts ?: return@let, model) { changing = null }
     }
+    if (deleting) QuestionDialog(
+        "Delete this plan?",
+        "Your salary, your spending and the money in your goals stay. Home won’t ask to divide your salary anymore. You can " +
+            "make a new plan on the Plan page at any time.",
+        "Delete",
+        {
+            deleting = false
+            model.delete { plan ->
+                show(Message("Deleted your salary plan", "Undo", model.undoDelete(plan)))
+                back()
+            }
+        },
+        { deleting = false },
+    )
     if (model.needsConsent) QuestionDialog(
         "Let Gemini plan your salary?",
-        "To make a plan, Google’s Gemini gets your salary, your repeating bills, what you usually spend in each category, your " +
+        "To make a plan, Google’s Gemini gets your salary, what you already spent from it, your repeating bills, what you usually spend in each category, your " +
             "saving goals, how your last plan went, and what you type here. On the free plan, Google can use what it gets to " +
             "improve its products.",
         "OK, plan it", model::agree, model::refuse,
@@ -178,6 +199,21 @@ private fun KeyCard(onAdd: () -> Unit) = Card(padding = PaddingValues(start = 16
         TextAction("Add key", onAdd)
     }
     Text("With your own Gemini key, the AI plans from your bills, spending and goals.", color = palette.muted, fontSize = 15.sp)
+}
+
+/** The salary, without what is already gone from it. */
+@Composable
+private fun SalaryCard(facts: DivideFacts) {
+    val (pay, gone) = facts.pay to facts.gone
+    val spent = gone.spent.entries.sortedByDescending { it.value }.mapNotNull { (id, amount) ->
+        facts.categories.find { it.id == id }?.let { "${it.name} ${formatRupiah(amount)}" }
+    }
+    val saved = listOfNotNull("Goals ${formatRupiah(gone.saved)}".takeIf { gone.saved > 0 })
+    PartList(listOf(
+        { SumRow("Salary", formatRupiah(pay.amount), if (pay.arrived) "Came in on ${pay.from.short()}" else "Your usual amount") },
+        { SumRow(if (gone.saved > 0) "Already used" else "Already spent", "-${formatRupiah(gone.total)}", (spent + saved).joinToString()) },
+        { SumRow("Left to divide", formatRupiah(facts.toDivide.coerceAtLeast(0)), "Until ${pay.until.short()}", palette.good) },
+    ))
 }
 
 @Composable
@@ -207,7 +243,7 @@ private fun partRows(
         }
     }
     val free = model.free
-    val before = draft.before?.let { facts.pay.amount - it.total }
+    val before = draft.before?.let { facts.toDivide - it.total }
     if (free > 0 || draft.parts.isEmpty()) add {
         val changed = before != null && before != free
         PartRow(
@@ -289,7 +325,7 @@ private fun PartDialog(old: PlanPart?, facts: DivideFacts, model: DivideViewMode
             ))
             onClose()
         }
-        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+        DialogBody {
             Segments(listOf(false to "Spending", true to "Saving"), saving, { saving = it })
             DialogField(amount, { amount = it }, "Amount", "Rp500.000", ::save, number = true, transformation = RupiahTransformation)
             DialogField(name, { name = it }, "Name", usual, ::save)

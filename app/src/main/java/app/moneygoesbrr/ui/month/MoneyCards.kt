@@ -31,6 +31,7 @@ import app.moneygoesbrr.text.readTotal
 import app.moneygoesbrr.ui.form.RupiahTransformation
 import app.moneygoesbrr.ui.parts.AppDialog
 import app.moneygoesbrr.ui.parts.Card
+import app.moneygoesbrr.ui.parts.DialogBody
 import app.moneygoesbrr.ui.parts.DialogButtons
 import app.moneygoesbrr.ui.parts.DialogField
 import app.moneygoesbrr.ui.parts.Heading
@@ -103,17 +104,19 @@ fun MoneyDialog(
     var typed by rememberSaveable { mutableStateOf(now?.coerceAtLeast(0)?.toString().orEmpty()) }
     val amount = readTotal(typed)
     val save = { if (amount != null) { onSave(amount); onClose() } }
-    DialogField(
-        typed, { typed = it }, "Your money", "Rp2.000.000", save, number = true, transformation = RupiahTransformation,
-    )
-    Text(
-        "This adds up by itself from the money you put in and spend. To correct it, type everything you have " +
-            "right now: cash, bank and e-wallets together.",
-        color = palette.muted, fontSize = 15.sp,
-    )
-    if (inGoals > 0) {
-        MoneyText("Leave out the ${formatRupiah(inGoals)} in your goals.", color = palette.muted, fontSize = 15.sp)
+    DialogBody {
+        DialogField(
+            typed, { typed = it }, "Your money", "Rp2.000.000", save, number = true, transformation = RupiahTransformation,
+        )
+        Text(
+            "This adds up by itself from the money you put in and spend. To correct it, type everything you have " +
+                "right now: cash, bank and e-wallets together.",
+            color = palette.muted, fontSize = 15.sp,
+        )
+        if (inGoals > 0) {
+            MoneyText("Leave out the ${formatRupiah(inGoals)} in your goals.", color = palette.muted, fontSize = 15.sp)
+        }
+        onCount?.let { TextAction("Count from my entries", { it(); onClose() }) }
     }
-    onCount?.let { TextAction("Count from my entries", { it(); onClose() }) }
     DialogButtons(onClose, "Save", save, ready = amount != null)
 }

@@ -254,6 +254,9 @@ class GeminiClient(
               and transport.
             - Cover "bills_every_month" fully first. Then stay close to "usual_spending_per_month" where that fits, and be
               realistic. Then goals: use "needed_per_month" if it fits.
+            - "already_spent" is only there when the plan starts part-way. It is gone, and "salary" is what was left
+              after it. Then plan only for "days_left", with less than the usual spending of a whole month, and
+              leave out a bill that "already_spent" shows was paid.
             - name: one to three simple words, such as "Bills" or "Laptop goal".
             - amount: whole rupiah, rounded to 10000 or more.
             - why: the reason for this part, at most 12 words. Use only amounts that are in the facts, written

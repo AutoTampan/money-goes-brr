@@ -13,6 +13,7 @@ import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.MoneyRepository
 import app.moneygoesbrr.model.Direction.OUT
 import app.moneygoesbrr.model.Draft
+import app.moneygoesbrr.model.Gone
 import app.moneygoesbrr.model.Pay
 import app.moneygoesbrr.model.PlanPart
 import app.moneygoesbrr.model.RepeatDraft
@@ -40,6 +41,15 @@ class SalaryPlannerTest {
 
     private suspend fun id(name: String) = repo.categories().first().first { it.name == name }.id
     private fun spend(name: String, amount: Long, category: String, why: String = "") = AiPart(name, amount, "SPEND", listOf(category), "", why)
+
+    @Test fun dividesOnlyWhatIsLeft() = runBlocking {
+        val gone = Gone(mapOf(id("Transport") to 1_000_000L), 200_000)
+        repeat(2) { ai.plans += AiPlan(listOf(spend("Fun", 3_900_000L - it * 100_000, "Fun"))) }
+        assertEquals(3_800_000, planner.plan(pay, null, gone = gone).parts.single().amount)
+        val facts = ai.facts.last().toString()
+        assertTrue(facts, """"salary":"Rp3.800.000"""" in facts && """"days_left":31""" in facts)
+        assertTrue(facts, """"already_spent":{"Transport":"Rp1.000.000","put into goals":"Rp200.000"}""" in facts)
+    }
 
     @Test fun sendsTheFactsAndChecksTheAnswer() = runBlocking {
         val goal = repo.saveGoal(0, "Laptop", 5_000_000, YearMonth.of(2027, 4))

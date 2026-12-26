@@ -1,4 +1,4 @@
-"""Draws docs/screens/salary-dividing.png, salary-tracking.png and new-bar.png. Needs Node with Playwright."""
+"""Draws docs/screens/salary-dividing.png, salary-tracking.png, new-bar.png and plan-part-way.png. Needs Node with Playwright."""
 import base64, math, pathlib, subprocess, tempfile
 
 HERE = pathlib.Path(__file__).parent
@@ -139,6 +139,27 @@ BAR = [
      + day('Thursday 7', entry('cup', FOOD, 'groceries', 'Food &amp; drink', '-' + rp(95000)) + entry('ticket', FUN, 'movie ticket', 'Fun', '-' + rp(50000)))
      + bar('History')),
 ]
+line = lambda name, note, n, cls='': f'<div class="part"><div><div class="row"><b>{name}</b><b class="{cls}">{n}</b></div><small class="m">{note}</small></div></div>'
+pick = lambda n, d, a: f'<div class="row e"><s style="background:#6BA676">{ic("received", 20, "#1D2023")}</s><div>{n}<small class="m">{d}</small></div><span class="g">+{rp(a)}</span></div>'
+bar5 = lambda tab: f'<footer>{nav(tab, True)}</footer>'
+PART_WAY = [
+    ('1. It finds your salary', top('Plan') + '<div class="card"><b>Which one is your salary?</b><span class="m">Tap the money that you want to divide.</span>'
+     + pick('masuk', '1 December', 2000000) + pick('jual sepatu', '14 December', 250000) + '</div>'
+     + '<div class="btn">My salary isn’t here</div>' + bar5('Plan')),
+    ('2. It takes off what you spent', page('Divide salary') + '<div class="card list">'
+     + line('Salary', 'Came in on 1 December', rp(2000000)) + line('Already spent', f'Transport {rp(1000000)}, Food &amp; drink {rp(300000)}', '-' + rp(1300000))
+     + line('Left to divide', 'Until 1 January', rp(700000), 'g') + '</div>'
+     + '<div class="chips"><span class="red">50/30/20</span><span>By hand</span></div>'
+     + plan([(FOOD, 'Needs, 50%', 350000, 'Food &amp; drink, Transport, Bills, Health', 0), (FUN, 'Wants, 30%', 210000, 'Shopping, Fun, Other', 0),
+             (SAVE, 'Saving, 20%', 140000, 'Laptop', 0)], 700000)
+     + f'<div class="act"><small class="m">Tap a part to change it. All of it is divided.</small>{USE}</div>'),
+    ('3. New spending counts from here', top('Plan') + f'<div class="row">{total("Left until 1 January", 510000)}<a style="padding-right:6px">Edit</a></div>'
+     + '<div class="card list">' + left(FOOD, 'Needs', 50000, 350000) + left(FUN, 'Wants', 0, 210000) + '</div>'
+     + f'<div class="card list"><div class="part"><i style="background:{SAVE}"></i><div><div class="row"><b>Saving</b><a>Put it in</a></div><small class="m">{rp(140000)} is waiting to go to Laptop</small></div></div></div>'
+     + '<div class="card list">' + line('Before this plan', 'Already spent from this salary', rp(1300000)) + '</div>' + bar5('Plan')),
+    ('4. If nothing is left', top('Plan') + f"""<div class="card pay"><b>This salary is all spent</b><span class="m">{rp(2000000)} came in on 1 December, and {rp(2000000)} is already spent. You can divide the next one when it comes in.</span>
+       <div class="btn red" style="margin-top:8px">Record my salary every month</div></div>""" + bar5('Plan')),
+]
 CSS = '''*{box-sizing:border-box}body{margin:0;padding:28px;background:#ECEDEF;font:400 16px/1.35 Outfit;display:flex;gap:28px;width:max-content;color:#F5F6F7}
 h2{font:500 19px Outfit;color:#1D2023;margin:0 0 14px 6px}.phone{width:390px;height:844px;border-radius:32px;background:linear-gradient(#24282B,#1D2023);padding:0 16px;position:relative;overflow:hidden}
 header{display:flex;justify-content:space-between;align-items:center;height:72px;padding:8px 8px 0 4px}header span:last-child{display:flex;gap:24px}header .t{font-size:21px;font-weight:500}.back{display:flex!important;gap:10px!important;align-items:center}
@@ -171,7 +192,7 @@ const over = await p.evaluate(() => [...document.querySelectorAll('.phone')].map
 console.log('room above the bottom, in px:', over.join(' '));
 await (await p.$('main')).screenshot({path: png}); await b.close() })()'''
 with tempfile.TemporaryDirectory() as folder:
-    for name, screens in [('salary-dividing', DIVIDING), ('salary-tracking', TRACKING), ('new-bar', BAR)]:
+    for name, screens in [('salary-dividing', DIVIDING), ('salary-tracking', TRACKING), ('new-bar', BAR), ('plan-part-way', PART_WAY)]:
         html = f'<meta charset="utf-8"><style>@font-face{{font-family:Outfit;font-weight:100 900;src:url(data:font/ttf;base64,{FONT})}}{CSS}body{{padding:0}}main{{display:flex;gap:28px;padding:28px;background:#ECEDEF}}</style><main>' + ''.join(
             f'<section><h2>{t}</h2><div class="phone">{b}</div></section>' for t, b in screens) + '</main>'
         file = pathlib.Path(folder) / f'{name}.html'
