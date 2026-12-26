@@ -1,8 +1,8 @@
 {
-  "versionCode": 11,
-  "versionName": "1.8",
-  "file": "money-goes-brr-1.8.apk",
-  "size": 10867239,
-  "sha256": "d4cfca6171dc03bf885d8e59df39500487f8e4d7a72a58ca2876d9f6ffc5c41e",
-  "notes": "Ask the AI without a Google key, 20 questions a day for free."
+  "versionCode": 12,
+  "versionName": "1.9",
+  "file": "money-goes-brr-1.9.apk",
+  "size": 10870399,
+  "sha256": "7d03b70f666ed5c8f5bf44a4b79ad363f64b6cbb6281fab6a6bc5faa82f6430c",
+  "notes": "The home screen widget can show your total, with an eye to hide it."
 }
