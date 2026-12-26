@@ -56,7 +56,7 @@ android {
 
 tasks.matching { it.name == "validateSigningRelease" || it.name == "validateSigningTrial" }.configureEach {
     val hasKey = signingFile.isPresent
-    doFirst { check(hasKey) { "Set SIGNING_KEYSTORE and the other SIGNING_ values. See README.md." } }
+    doFirst { check(hasKey) { "Set SIGNING_KEYSTORE and the other SIGNING_ values. See docs/building.md." } }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }

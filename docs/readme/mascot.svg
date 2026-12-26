@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A banknote character doing the 6 7 gesture, palms up, one hand high and one low" width="460" height="320" viewBox="-30 0 460 320" fill="none" stroke="#15171A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="200" cy="302" rx="74" ry="7" fill="#000000" stroke="none" opacity="0.18"></ellipse>
+<g>
+<path d="M172 214c-2 24-4 42-2 66M230 214c2 24 4 42 2 66" stroke="#15171A" stroke-width="8"></path>
+<path d="M174 274c-18-2-34 6-36 22h42c4-8 2-18-6-22zM228 274c18-2 34 6 36 22h-42c-4-8-2-18 6-22z" fill="#FFFFFF"></path>
+<g>
+<g transform="rotate(16 92 160)"><g><path d="M96 158c-14 32-40 34-52 6" stroke="#15171A" stroke-width="8"></path><g transform="translate(30 150) scale(-1 1) rotate(-6)"><g transform="scale(1.3)" stroke-width="4.600"><path d="M-10 1c-5-11-4-22 3-23 7 0 8 11 7 22" fill="#FFFFFF"></path><path d="M-23 8c0-12 12-12 24-9 12 2 20 0 27-7 6-4 11 2 8 8-6 13-20 21-37 21-13 0-22-4-22-13z" fill="#FFFFFF"></path><path d="M13 5c6 0 11-2 15-5M10 12c7 0 13-2 18-6" stroke-width="3"></path></g></g></g></g>
+<g transform="rotate(16 308 160)"><g><path d="M304 158c14 32 40 34 52 6" stroke="#15171A" stroke-width="8"></path><g transform="translate(370 150) rotate(-6)"><g transform="scale(1.3)" stroke-width="4.600"><path d="M-10 1c-5-11-4-22 3-23 7 0 8 11 7 22" fill="#FFFFFF"></path><path d="M-23 8c0-12 12-12 24-9 12 2 20 0 27-7 6-4 11 2 8 8-6 13-20 21-37 21-13 0-22-4-22-13z" fill="#FFFFFF"></path><path d="M13 5c6 0 11-2 15-5M10 12c7 0 13-2 18-6" stroke-width="3"></path></g></g></g></g>
+<path d="M84 88c40-16 76 12 116 0s76-16 116 0c5 44-5 88 0 132-40 14-76-10-116 0s-76 14-116 0c5-44-5-88 0-132z" fill="#E5383B"></path>
+<path d="M100 103c34-12 66 10 100 0s66-12 100 0c3 34-3 68 0 102-34 10-66-9-100 0s-66 10-100 0c3-34-3-68 0-102z" stroke="#FFD9D6" stroke-width="3"></path>
+<ellipse cx="200" cy="153" rx="52" ry="46" fill="#FFF3EA" stroke-width="5"></ellipse>
+<g fill="#FFFFFF" stroke="none" font-family="Outfit, system-ui, sans-serif" font-weight="600" font-size="24"><text x="108" y="130">Rp</text><text x="264" y="194">Rp</text></g>
+<path d="M170 134l22 5M230 134l-22 5" stroke-width="5"></path><path d="M172 148h18M210 148h18" stroke-width="5"></path><circle cx="183" cy="152" r="4" fill="#15171A" stroke="none"></circle><circle cx="221" cy="152" r="4" fill="#15171A" stroke="none"></circle>
+<path d="M180 171c10 12 30 12 42-3" stroke-width="5"></path>
+</g></g></svg>
