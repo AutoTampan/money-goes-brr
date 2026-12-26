@@ -1,12 +1,17 @@
 package app.moneygoesbrr.widget
 
 import android.app.Activity
+import android.app.Application
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Looper
 import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.moneygoesbrr.AppGraph
 import app.moneygoesbrr.FakeAi
 import app.moneygoesbrr.FakeCipher
+import app.moneygoesbrr.MoneyApp
 import app.moneygoesbrr.R
 import app.moneygoesbrr.TODAY
 import app.moneygoesbrr.data.AppDatabase
@@ -29,6 +35,7 @@ import java.time.YearMonth
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -91,15 +98,68 @@ class SpendingWidgetTest {
 
     @Test fun showsTheSamePercentagesAsTheApp() {
         record("gaji 1jt", "coffee 300k", "bensin 100k")
-        assertEquals(listOf("40%", "spent", "December", "Food & drink", "75%", "Transport", "25%"), texts(show(state(), wide)))
+        assertEquals(listOf("40%", "spent", "Your money", "Rp••••••", "Food & drink", "75%", "Transport", "25%"), texts(show(state(), wide)))
         assertEquals(listOf("40%", "spent"), texts(show(state(), small)))
     }
 
-    @Test fun neverHoldsAnAmount() {
+    @Test fun holdsNoAmountUntilAsked() {
         record("gaji 1jt", "coffee 300k")
         val view = show(state(), wide)
-        assertFalse((texts(view) + view.contentDescription).any { "Rp" in it || "300" in it || "000" in it })
+        assertEquals(WidgetMoney.Hidden, state().money)
+        val said = texts(view) + view.contentDescription + view.findViewById<View>(R.id.money).contentDescription
+        assertFalse(said.any { "300" in it || "700" in it || "000" in it })
         assertEquals("30% of your money spent in December. Food & drink 100%.", view.contentDescription)
+    }
+
+    @Test fun showsTheTotalWhenAsked() {
+        record("gaji 1jt", "coffee 300k")
+        graph.choices.setWidgetMoney(true)
+        val large = show(state(), wide)
+        assertEquals(listOf("30%", "spent", "Your money", "Rp700.000", "Food & drink", "100%"), texts(large))
+        assertEquals("Your money: Rp700.000. Tap to hide", large.findViewById<View>(R.id.money).contentDescription)
+        assertEquals(listOf("Rp700.000", "30% spent"), texts(show(state(), small)))
+        graph.choices.setWidgetMoney(false)
+        assertEquals(listOf("30%", "spent"), texts(show(state(), small)))
+    }
+
+    @Test fun theEyeSendsWhatItSays() {
+        record("gaji 1jt")
+        fun tap(size: SizeF, id: Int): String? {
+            show(state(), size).findViewById<View>(id).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            return shadowOf(context as Application).broadcastIntents.last().action
+        }
+        assertEquals(SpendingWidget.SHOW_MONEY, tap(wide, R.id.money))
+        assertEquals(SpendingWidget.SHOW_MONEY, tap(small, R.id.eye_corner))
+        graph.choices.setWidgetMoney(true)
+        assertEquals(SpendingWidget.HIDE_MONEY, tap(wide, R.id.money))
+        assertEquals(SpendingWidget.HIDE_MONEY, tap(small, R.id.eye_corner))
+    }
+
+    @Test fun theReceiverChangesTheChoice() {
+        val choices = (context as MoneyApp).graph.choices
+        fun receive(action: String, wanted: Boolean) {
+            context.sendBroadcast(Intent(context, SpendingWidget::class.java).setAction(action))
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking { withTimeout(5_000) { choices.widgetMoney.first { it == wanted } } }
+        }
+        assertFalse(choices.widgetMoney.value)
+        receive(SpendingWidget.SHOW_MONEY, true)
+        receive(SpendingWidget.HIDE_MONEY, false)
+    }
+
+    @Test fun everyTotalFitsItsPlace() {
+        val state = state().copy(spent = 0.54)
+        listOf(0L, 15_000L, 2_100_000L, 888_888_888L, 999_999_999_999L, -88_888_888L).forEach { amount ->
+            val shown = state.copy(money = WidgetMoney.Shown(amount))
+            listOf(small to R.id.middle, SizeF(100f, 100f) to R.id.middle, wide to R.id.amount, SizeF(205f, 110f) to R.id.amount)
+                .forEach { (size, id) ->
+                    val text = show(shown, size).findViewById<TextView>(id)
+                    val room = if (id == R.id.amount) text.width.toFloat()
+                        else (size.width - 28) * 0.8f * text.resources.displayMetrics.density
+                    assertTrue("$amount at $size", text.paint.measureText("${text.text}") <= room)
+                }
+        }
     }
 
     @Test fun showsTheMonthWhenThePartIsUnknown() {
@@ -135,7 +195,11 @@ class SpendingWidgetTest {
 
     @Test fun refreshChangesAPlacedWidget() {
         val manager = AppWidgetManager.getInstance(context)
-        val id = shadowOf(manager).createWidget(SpendingWidget::class.java, R.layout.widget)
+        // Not createWidget, because that has the receiver draw the records of the real app at the same time.
+        val id = 1
+        shadowOf(manager).addBoundWidget(
+            id, AppWidgetProviderInfo().apply { provider = ComponentName(context, SpendingWidget::class.java) },
+        )
         manager.updateAppWidgetOptions(id, Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 150)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150)
@@ -156,6 +220,10 @@ class SpendingWidgetTest {
             save(show(state, wide), "wide-$theme")
             save(show(state, small), "small-$theme")
             save(show(state, SizeF(260f, 110f)), "low-$theme")
+            val open = state.copy(money = WidgetMoney.Shown(2_300_000))
+            save(show(open, wide), "open-wide-$theme")
+            save(show(open, small), "open-small-$theme")
+            save(show(open, SizeF(260f, 110f)), "open-low-$theme")
         }
         save(show(state().copy(slices = emptyList(), spent = 0.0), wide), "empty")
         val view = show(state(), small)

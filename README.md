@@ -11,8 +11,8 @@ time it is opened on or after their day, and says so with an Undo. The form for 
 The Saving page holds goals. `add 100k to laptop` or `nabung 100rb` moves money from "your money" into a goal,
 and `take 50k from laptop` moves it back. The app only keeps count and never moves real money.
 
-The home screen widget shows the ring, how much of the money is spent this month and the largest categories. It
-never shows amounts. To place it, open Settings and tap **Add home screen widget**, or pick it from the phone's widget list. Make
+The home screen widget shows the ring, how much of the money is spent this month and the largest categories. Its
+eye shows or hides the total. That starts hidden, and is separate from the eye in the app. To place it, open Settings and tap **Add home screen widget**, or pick it from the phone's widget list. Make
 it narrower to keep only the ring.
 
 The Advice page is one ongoing chat with the AI. It looks up spending, income and goals to answer questions such as

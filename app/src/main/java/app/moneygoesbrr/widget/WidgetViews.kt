@@ -12,6 +12,7 @@ import androidx.core.graphics.createBitmap
 import app.moneygoesbrr.R
 import app.moneygoesbrr.advice.percent
 import app.moneygoesbrr.data.ThemeChoice
+import app.moneygoesbrr.text.formatRupiah
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -21,6 +22,8 @@ private const val PADDING_DP = 14f
 private const val WIDE_DP = 200f
 private const val LINE_DP = 22f
 private const val TITLE_DP = 24f
+private const val MONEY_DP = 48f
+private const val HIDDEN_AMOUNT = "Rp••••••"
 private const val MOST_LINES = 4
 
 private fun YearMonth.name(pattern: String) = format(DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH))
@@ -53,26 +56,71 @@ class WidgetViews(private val context: Context, private val state: WidgetState) 
         card.setInt(android.R.id.background, "setBackgroundResource", look.card)
         card.setContentDescription(android.R.id.background, describe())
         card.removeAllViews(android.R.id.background)
-        card.addView(android.R.id.background, if (wide) wide(width, height) else ring(minOf(width, height)))
+        card.addView(android.R.id.background, if (wide) wide(width, height) else small(minOf(width, height)))
         return card
     }
 
     private fun wide(width: Float, height: Float) = views(R.layout.widget_wide).apply {
         // The ring gets 1 part of the width and the list 1.25, next to a gap. See widget_wide.xml.
-        addView(R.id.ring_side, ring(minOf((width - PADDING_DP) / 2.25f, height)))
-        setTextViewText(R.id.month, state.month.name("MMMM"))
-        ink(R.id.month)
-        val room = ((height - TITLE_DP) / LINE_DP).toInt().coerceIn(1, MOST_LINES)
+        val part = (width - PADDING_DP) / 2.25f
+        addView(R.id.ring_side, ring(minOf(part, height)))
+        val hasMoney = state.money != WidgetMoney.Unknown
+        if (hasMoney) addView(R.id.list_side, money(part * 1.25f)) else addView(R.id.list_side, title())
+        val room = ((height - if (hasMoney) MONEY_DP else TITLE_DP) / LINE_DP).toInt().coerceIn(1, MOST_LINES)
         state.slices.take(room).forEach { addView(R.id.list_side, line(it)) }
         if (state.slices.isEmpty()) addView(R.id.list_side, emptyLine())
     }
 
-    private fun ring(diameter: Float) = views(R.layout.widget_ring).apply {
+    private fun title() = views(R.layout.widget_title).apply {
+        setTextViewText(R.id.month, state.month.name("MMMM"))
+        ink(R.id.month)
+    }
+
+    /** The total over the categories. All of it is the button, so it is easy to hit. */
+    private fun money(width: Float) = views(R.layout.widget_money).apply {
+        val text = amount() ?: HIDDEN_AMOUNT
+        setTextViewText(R.id.amount, text)
+        setTextViewTextSize(R.id.amount, TypedValue.COMPLEX_UNIT_DIP, fitting(text, width, 22f))
+        muted(R.id.label)
+        ink(R.id.amount)
+        eye(R.id.money)
+    }
+
+    /** Only the ring, with the eye in the corner. A shown total takes the middle of the ring. */
+    private fun small(diameter: Float) = views(R.layout.widget_small).apply {
+        addView(R.id.ring_side, ring(diameter, amount()))
+        if (state.money == WidgetMoney.Unknown) setViewVisibility(R.id.eye_corner, View.GONE) else eye(R.id.eye_corner)
+    }
+
+    private fun amount() = (state.money as? WidgetMoney.Shown)?.let { formatRupiah(it.amount) }
+
+    /** The largest text size up to [most] at which [text] fits [width], in dp. A digit is over half as wide as high. */
+    private fun fitting(text: String, width: Float, most: Float) = minOf(most, width / (text.length * 0.56f))
+
+    /** Draws the eye, and makes [button] show or hide the total. */
+    private fun RemoteViews.eye(button: Int) {
+        val shown = amount()
+        setImageViewResource(R.id.eye, if (shown != null) R.drawable.widget_eye else R.drawable.widget_eye_off)
+        look.muted?.let { setInt(R.id.eye, "setColorFilter", context.getColor(it)) }
+        setContentDescription(button, if (shown != null) "Your money: $shown. Tap to hide" else "Show your money")
+        val action = if (shown != null) SpendingWidget.HIDE_MONEY else SpendingWidget.SHOW_MONEY
+        setOnClickPendingIntent(button, SpendingWidget.send(context, action))
+    }
+
+    private fun ring(diameter: Float, amount: String? = null) = views(R.layout.widget_ring).apply {
         if (ring != null) setImageViewBitmap(R.id.ring, ring) else setImageViewResource(R.id.ring, look.track)
-        setTextViewText(R.id.middle, state.spent?.let(::percent) ?: state.month.name("MMM"))
-        setTextViewText(R.id.caption, if (state.spent != null) "spent" else "spending")
+        val spent = state.spent?.let(::percent)
+        setTextViewText(R.id.middle, amount ?: spent ?: state.month.name("MMM"))
+        setTextViewText(R.id.caption, when {
+            amount != null -> if (spent != null) "$spent spent" else "your money"
+            else -> if (spent != null) "spent" else "spending"
+        })
         // In dp, because the text has to fit the ring whatever text size the phone uses.
-        setTextViewTextSize(R.id.middle, TypedValue.COMPLEX_UNIT_DIP, diameter * 0.24f)
+        val big = diameter * 0.24f
+        setTextViewTextSize(
+            R.id.middle, TypedValue.COMPLEX_UNIT_DIP,
+            if (amount != null) fitting(amount, diameter * 0.74f, big) else big,
+        )
         setTextViewTextSize(R.id.caption, TypedValue.COMPLEX_UNIT_DIP, diameter * 0.115f)
         ink(R.id.middle)
         muted(R.id.caption)
