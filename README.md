@@ -1,42 +1,97 @@
-# money goes brr
+<p align="center">
+  <img src="docs/readme/banner.png" alt="money goes brr. Type “coffee 15k”. That’s it, it’s recorded." width="100%">
+</p>
 
-A personal Android app for money in and out. Type `coffee 15k` and it is recorded. It shows how much
-money is left, what was spent each month, and on what. The money left adds up by itself once money came in,
-such as `masuk 500rb` or `gaji 5jt`. Tap it to correct it. The same box answers questions, such as
-`can i buy headphones 300k`. The eye button hides every amount.
+<p align="center">
+  A simple Android app that keeps track of your money, in rupiah.<br>
+  Free, without ads and without an account. Your records stay on your phone.
+</p>
 
-Settings has **Repeating money** for a salary, rent or a subscription. The app records these every month, the next
-time it is opened on or after their day, and says so with an Undo. The form for a new entry can make it repeat too.
+<p align="center">
+  <a href="https://github.com/AutoTampan/money-goes-brr/raw/main/updates/money-goes-brr-2.0.apk"><img src="docs/readme/download.png" alt="Download for Android" width="280"></a><br>
+  <sub>Version 2.0 · 11 MB · Android 8 or newer · <a href="#install-it">How to install</a></sub>
+</p>
 
-The Saving page holds goals. `add 100k to laptop` or `nabung 100rb` moves money from "your money" into a goal,
-and `take 50k from laptop` moves it back. The app only keeps count and never moves real money.
+## Just type it
 
-The Plan page divides the salary from **Repeating money**, from payday to payday: with 50/30/20 or by hand, or with
-Gemini and your own key. It shows what is left of each part, and spending counts toward its part by itself. What is in no part
-is kept free. Money goes into a saving goal only when you tap **Put it in**. The History page lists every entry.
+There is one box for everything. Write it the way you would say it, in English or Indonesian.
 
-The home screen widget shows the ring, how much of the money is spent this month and the largest categories. Its
-eye shows or hides the total. That starts hidden, and is separate from the eye in the app. To place it, open Settings and tap **Add home screen widget**, or pick it from the phone's widget list. Make
-it narrower to keep only the ring.
+| You type | What happens |
+| --- | --- |
+| `coffee 15k` | Records Rp15.000 spent on food and drink |
+| `coffee 15k, parking 5k` | Records both |
+| `gaji 5jt` | Records Rp5.000.000 coming in |
+| `add 100k to laptop` | Puts Rp100.000 into your laptop goal |
+| `can i buy headphones 300k` | Asks the AI, which looks at your own numbers |
 
-The Advice page is one ongoing chat with the AI. It looks up spending, income and goals to answer questions such as
-`how much was coffee in november`, and remembers what was said. It can't change any record.
+If something is wrong, tap **Undo**, or tap the entry to change it.
 
-## Install or update
+## The menus
 
-To install it the first time:
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/readme/home.png" alt="Home, with the ring of this month's spending" width="250"></td>
+    <td align="center" width="33%"><img src="docs/readme/plan.png" alt="Plan, with what is left of each part of the salary" width="250"></td>
+    <td align="center" width="33%"><img src="docs/readme/saving.png" alt="Saving, with three goals" width="250"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Home</b><br>How much money you have left, and what this month went to.</td>
+    <td valign="top"><b>Plan</b><br>Divide your salary with 50/30/20, by hand or with AI. Spending counts toward its part by itself.</td>
+    <td valign="top"><b>Saving</b><br>Goals, and how much to save each month to get there in time.</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/readme/advice.png" alt="Advice, a chat with the AI" width="250"></td>
+    <td align="center"><img src="docs/readme/history.png" alt="History, with every entry by day" width="250"></td>
+    <td align="center"><img src="docs/readme/home-light.png" alt="Home in the light theme" width="250"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Advice</b><br>Chat with an AI about your money. It can look things up, but it can’t change your records.</td>
+    <td valign="top"><b>History</b><br>Every entry, by day and by category.</td>
+    <td valign="top"><b>Light or dark</b><br>Pick one, or let it follow your phone.</td>
+  </tr>
+</table>
 
-1. On an Android phone (Android 8 or newer), open the [updates](updates) folder, tap the newest `.apk` file and download it.
-2. Open the file and allow installs from that app when Android asks.
+<sub>The money in these pictures is made up.</sub>
 
-After that, the app says when a new version is out. Tap **Update**. The first time, Android asks for permission to
-install from money goes brr. Android may also ask you to confirm an update. Settings has **Check** next to the app version too.
-Version 1.1 and older can't do this, so install 1.2 over them by hand once.
+## And also
 
-The records stay. Don't uninstall first, because that deletes them. To check for updates, the app only reads a file
-from this repository. It sends nothing about you or your money.
+<img src="docs/readme/widget.png" alt="The home screen widget in two sizes" width="400" align="right">
 
-## AI
+- **Home screen widget** with your spending ring. Add it from Settings.
+- **Repeating money** records your salary, rent or subscriptions every month.
+- **The eye button** hides every amount when someone is looking.
+- **Backup** saves everything to a file, for example on Google Drive.
+- **Updates** show up in the app. Tap **Update** and your records stay.
+
+<br clear="right">
+
+## Install it
+
+1. On your Android phone, tap [**Download for Android**](https://github.com/AutoTampan/money-goes-brr/raw/main/updates/money-goes-brr-2.0.apk).
+2. Open the downloaded file. It ends in `.apk`, which is how Android apps are packed.
+3. If Android asks, allow your browser to install apps, then tap **Install**.
+
+Android warns about apps from outside the Play Store, and this is one. Only install it from this page.
+
+After that, the app tells you when there is a new version. **Don’t uninstall it to update**, because that deletes your
+records. It doesn’t work on an iPhone or a computer.
+
+<details>
+<summary>Updating from version 1.1 or older</summary>
+
+These can’t update by themselves. Download the newest version above and install it over the old one, once.
+
+</details>
+
+## Your privacy
+
+- Your records are kept on your phone. There is no account.
+- Simple lines such as `coffee 15k` are read on the phone, without AI.
+- The app asks before it uses the AI for the first time.
+- To check for updates, the app only reads a file from this page. It sends nothing about you or your money.
+
+<details>
+<summary>What the AI gets, and how to use your own Gemini key</summary>
 
 Simple lines are read on the phone, without AI. For messier sentences and for questions, the app uses a free AI, after
 asking once. It has a limit of 20 questions a day for each phone, and one for everyone together. Both start again at
@@ -60,39 +115,22 @@ once, it sends the salary, the bills that repeat, what you usually spend in each
 the change you type. The free AI never gets these plans.
 On the free plan, Google uses what it gets to improve its products. The key is stored encrypted on the phone.
 
-## Backup
+</details>
 
-Settings, **Backup and reset**, then **Save backup**. Choose Google Drive to keep the file off the phone. **Restore** replaces
-everything on the phone with the file. Files without a typed total, such as those from 1.0, count it from the entries. The Gemini key is not in the backup.
+<details>
+<summary>Backing up, moving to a new phone and starting over</summary>
 
-Settings, **Backup and reset**, then **Delete all records** empties the app: entries, the total, the saving goals, the repeating money, the salary plans
-and the advice chat. It asks first and
-can't be undone. Categories, the theme and the Gemini key stay.
+In **Settings**, open **Backup and reset**.
 
-## The helper
+- **Save backup** puts everything in a file. Choose Google Drive to keep it off the phone. Your Gemini key is not in it.
+- **Restore** replaces everything on the phone with what is in the file.
+- **Delete all records** empties the app. It asks first and can’t be undone. Your categories, theme and Gemini key stay.
 
-It is the Cloudflare Worker `free-ai`. `npm ci && npm test` in `helper` tests it with a stand-in for the AI, and
-`npx wrangler deploy` puts it online. In the Cloudflare dashboard, its variables work without an app update: set
-`ENABLED` to `no` to switch the free AI off, or change `PER_PHONE`. Change them in `helper/wrangler.jsonc` too, because the next deploy
-uses that file. The instructions for the AI are the same as in `GeminiClient.kt`, and a test checks that. The app can't
-follow the helper to another address.
+</details>
 
-## Building
+## For developers
 
-    ./gradlew testDebugUnitTest lintDebug assembleDebug
+The app is written in Kotlin with Jetpack Compose. [docs/building.md](docs/building.md) explains how to build it, release a new
+version and run the free AI helper.
 
-A release needs the signing key, which is kept outside this repository. Set `SIGNING_KEYSTORE` (path to
-the file), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`, raise `versionCode` and
-`versionName` in `app/build.gradle.kts`, then run:
-
-    tools/publish_update.sh "What is new, in one short sentence."
-
-It builds and checks the app and puts it in `updates`. Phones get the update once that folder is merged to `main`.
-
-- `./gradlew assembleTrial` makes "MGB test", which installs beside the real app with its own records.
-- Installed apps read `updates/latest.json` on `main`. Don't move or rename the folder, the branch or the repository.
-- Never change `applicationId` or the signing key: Android would refuse the update.
-- After changing a database table, raise the database version and add a migration.
-- `tools/make_icon.py` draws the app icon. The approved screens are in `docs/screens`.
-
-The Outfit font is under the SIL Open Font License, in `licenses`.
+The Outfit font is under the SIL Open Font License, in [licenses](licenses).
