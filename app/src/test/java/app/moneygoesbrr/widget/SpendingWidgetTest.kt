@@ -28,6 +28,7 @@ import app.moneygoesbrr.R
 import app.moneygoesbrr.TODAY
 import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.ThemeChoice
+import app.moneygoesbrr.backup.FakePlaces
 import app.moneygoesbrr.update.FakeUpdates
 import java.io.File
 import java.time.LocalDate
@@ -60,6 +61,7 @@ class SpendingWidgetTest {
         freeAi = { FakeAi() },
         today = { today },
         updater = FakeUpdates(context.cacheDir, MainScope()).updater,
+        places = FakePlaces(),
         version = "1.2",
     )
     private val small = SizeF(150f, 150f)

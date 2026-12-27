@@ -115,13 +115,17 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
     val hidden by graph.choices.hidden.collectAsStateWithLifecycle()
     var intro by rememberSaveable { mutableStateOf(playIntro) }
     var leftAt by rememberSaveable { mutableLongStateOf(0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leftAt = SystemClock.elapsedRealtime() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        leftAt = SystemClock.elapsedRealtime()
+        graph.autoBackup.update()
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         val away = SystemClock.elapsedRealtime() - leftAt
         // A negative time means the phone restarted in between.
         if (playIntro && leftAt != 0L && away !in 0..AWAY_MS) intro = true
         leftAt = 0
         graph.updater.onOpen()
+        graph.autoBackup.update()
     }
     AppTheme(isDark(choice)) {
         CompositionLocalProvider(LocalAmountsHidden provides hidden) {

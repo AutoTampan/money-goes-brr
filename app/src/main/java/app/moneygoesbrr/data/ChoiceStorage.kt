@@ -97,6 +97,16 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         get() = prefs.getStringSet(UNTOLD, null).orEmpty().map { it.toLong() }.toSet()
         set(value) = prefs.edit { putStringSet(UNTOLD, value.map { "$it" }.toSet()) }
 
+    private val closedRecapNow = MutableStateFlow(prefs.getString(RECAP, null))
+
+    /** The month whose recap the person closed last, such as 2026-12. */
+    val closedRecap: StateFlow<String?> = closedRecapNow.asStateFlow()
+
+    fun closeRecap(month: YearMonth?) {
+        prefs.edit { putString(RECAP, month?.toString()) }
+        closedRecapNow.value = month?.toString()
+    }
+
     /** Lets every closed alert show again. */
     fun forgetClosedAlerts() {
         prefs.edit { remove(CLOSED) }
@@ -113,6 +123,7 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         const val PLAN_ASKS = "plan_asks"
         const val SKIPPED = "skipped_plan"
         const val CHAT = "chat_allowed"
+        const val RECAP = "closed_recap"
         const val CLOSED = "closed_alerts"
     }
 }

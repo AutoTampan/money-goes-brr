@@ -104,6 +104,21 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
+    val autoBackup = graph.autoBackup.state
+
+    fun turnOnAutoBackup(place: String) {
+        viewModelScope.launch {
+            message = if (graph.autoBackup.turnOn(place)) "Automatic backup is on" else "Couldn’t save there. Try another place."
+        }
+    }
+
+    fun turnOffAutoBackup() {
+        viewModelScope.launch {
+            graph.autoBackup.turnOff()
+            message = "Automatic backup is off. Your last copy stays."
+        }
+    }
+
     fun openBackup(read: () -> String) {
         viewModelScope.launch {
             val text = try {
@@ -169,6 +184,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
             ).joinToString(" and ")
             resetQuestion = "This deletes $what, and “your money” and the advice chat start over. " +
                 (if (now.repeats.isEmpty()) "" else "Your repeating money stops too. ") + "You can’t undo it. " +
+                (if (autoBackup.value.on) "Automatic backup turns off, so its last copy stays as it is. " else "") +
                 "To keep a copy, cancel and save a backup first."
         }
     }

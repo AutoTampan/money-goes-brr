@@ -12,6 +12,9 @@ import app.moneygoesbrr.ai.AiReader
 import app.moneygoesbrr.ai.ChosenAi
 import app.moneygoesbrr.ai.FreeAiClient
 import app.moneygoesbrr.ai.GeminiClient
+import app.moneygoesbrr.backup.AndroidBackupPlaces
+import app.moneygoesbrr.backup.AutoBackup
+import app.moneygoesbrr.backup.BackupPlaces
 import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.ChatRepository
 import app.moneygoesbrr.data.ChoiceStorage
@@ -53,6 +56,7 @@ class AppGraph(
     freeAi: (ChoiceStorage) -> AiReader,
     val today: () -> LocalDate,
     val updater: Updater,
+    places: BackupPlaces,
     /** The version people see, such as 1.2. */
     val version: String,
 ) {
@@ -60,6 +64,7 @@ class AppGraph(
     val keys = KeyStorage(prefs, cipher)
     val theme = ThemeStorage(prefs)
     val choices = ChoiceStorage(prefs)
+    val autoBackup = AutoBackup(prefs, places, repo::snapshot, MainScope())
     private val ai = ChosenAi({ keys.key() != null }, { choices.freeAiAllowed }, gemini(keys), freeAi(choices))
     val chat = ChatRepository(db)
     val advisor = Advisor(repo, chat, ai, today)
@@ -101,10 +106,15 @@ class AppGraph(
     /** Goes up with each reset, so an open page can drop what it still shows of the old records. */
     val resets = resetCount.asStateFlow()
 
-    /** Deletes every record. Categories, the theme and the Gemini key stay. */
+    /**
+     * Deletes every record. Categories, the theme and the Gemini key stay. Automatic backup turns off first, or
+     * it would replace the last copy with nothing.
+     */
     suspend fun reset() {
+        autoBackup.turnOff()
         repo.deleteAll()
         choices.forgetClosedAlerts()
+        choices.closeRecap(null)
         choices.setSkippedPlan(null)
         choices.setPlanAsks(true)
         resetCount.value++
@@ -135,6 +145,7 @@ class MoneyApp : Application() {
             },
             today = LocalDate::now,
             updater = updater(),
+            places = AndroidBackupPlaces(contentResolver),
             version = packageInfo.versionName.orEmpty(),
         )
     }

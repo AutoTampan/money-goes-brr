@@ -107,6 +107,9 @@ interface MoneyDao {
     @Query("SELECT MIN(date) FROM entries")
     suspend fun firstDay(): LocalDate?
 
+    @Query("SELECT MIN(date) FROM entries WHERE direction = 'OUT'")
+    fun firstSpending(): Flow<LocalDate?>
+
     /**
      * What is left now. It starts from the total the person set, and leaves out the entries and saving
      * moves that total already counted. Without one it starts from zero and counts everything, or is null

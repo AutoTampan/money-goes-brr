@@ -20,6 +20,7 @@ import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.ai.AiReader
 import app.moneygoesbrr.ai.ChatRequest
 import app.moneygoesbrr.ai.LineKind
+import app.moneygoesbrr.backup.FakePlaces
 import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.data.Cipher
 import app.moneygoesbrr.model.Category
@@ -85,6 +86,7 @@ class TestApp(private val compose: ComposeContentTestRule) {
     var today = TODAY
     val ai = FakeAi()
     val updates = FakeUpdates(context.cacheDir, MainScope())
+    val places = FakePlaces()
     val graph = AppGraph(
         db = AppDatabase.inMemory(context),
         prefs = context.getSharedPreferences("ui-test", Context.MODE_PRIVATE),
@@ -93,6 +95,7 @@ class TestApp(private val compose: ComposeContentTestRule) {
         freeAi = { ai },
         today = { today },
         updater = updates.updater,
+        places = places,
         version = "1.2",
     )
     init { graph.choices.freeAiAllowed = true }

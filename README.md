@@ -60,7 +60,9 @@ If something is wrong, tap **Undo**, or tap the entry to change it.
 - **Home screen widget** with your spending ring. Add it from Settings.
 - **Repeating money** records your salary, rent or subscriptions every month.
 - **The eye button** hides every amount when someone is looking.
-- **Backup** saves everything to a file, for example on Google Drive.
+- **Automatic backup** keeps a fresh copy of everything in a file you choose, for example on Google Drive. You can also
+  save one by hand.
+- **Month recap** shows what you spent last month, and what went up or down.
 - **Updates** show up in the app. Tap **Update** and your records stay.
 
 <br clear="right">
@@ -85,7 +87,7 @@ These can’t update by themselves. Download the newest version above and instal
 
 ## Your privacy
 
-- Your records are kept on your phone. There is no account.
+- Your records are kept on your phone, and in a backup if you make one. There is no account.
 - Simple lines such as `coffee 15k` are read on the phone, without AI.
 - The app asks before it uses the AI for the first time.
 - To check for updates, the app only reads a file from this page. It sends nothing about you or your money.

@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.ui.Message
+import app.moneygoesbrr.ui.fullTitle
 import app.moneygoesbrr.ui.parts.Card
 import app.moneygoesbrr.ui.parts.CategoryDot
 import app.moneygoesbrr.ui.parts.Heading
@@ -55,6 +56,11 @@ import app.moneygoesbrr.ui.theme.palette
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.io.InputStream
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private const val KEY_PAGE = "https://aistudio.google.com/apikey"
 
@@ -188,9 +194,47 @@ fun RecordsScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) ->
                 QuestionDialog("Delete all records?", it.question, "Delete all", model::reset, model::cancelReset)
         }
     }) {
+        AutoBackupCard(model)
         BackupCard(model)
         ResetCard(model)
     }
+}
+
+@Composable
+private fun AutoBackupCard(model: SettingsViewModel) {
+    val state by model.autoBackup.collectAsStateWithLifecycle()
+    val chooser = rememberLauncherForActivityResult(CreateDocument("application/json")) { uri ->
+        if (uri != null) model.turnOnAutoBackup("$uri")
+    }
+    // The person picks the place, and Android remembers that this app may write there.
+    val choose = { chooser.launch("money-goes-brr-automatic.json") }
+    Card(Modifier.animateContentSize(), PaddingValues(14.dp)) {
+        Heading("Automatic backup")
+        val savedAt = state.savedAt
+        Text(
+            if (savedAt == null) "Choose a place once, and the app keeps a fresh copy there by itself. With Google Drive, your " +
+                "records are safe even if you lose this phone."
+            else "Last copy: ${timeOf(savedAt, model.today)}. The app saves a new one when you leave it, if something changed.",
+            Modifier.padding(top = 2.dp), color = palette.muted, fontSize = 15.sp,
+        )
+        if (state.failing) Note("The last try didn’t work. The app tries again by itself. If it keeps failing, choose a new place.")
+        if (state.onThisPhone) Note("This copy is on this phone, so it’s lost if the phone is. Google Drive is safer.")
+        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
+            if (state.on) {
+                PillButton("Change place", choose, Modifier.weight(1f))
+                PillButton("Turn off", model::turnOffAutoBackup, Modifier.weight(1f))
+            } else PillButton("Choose a place", choose, Modifier.fillMaxWidth(), strong = true)
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) = Text(text, Modifier.padding(top = 8.dp), color = palette.accentText, fontSize = 15.sp)
+
+/** "Today, 27 December, 18:05". */
+private fun timeOf(millis: Long, today: LocalDate): String {
+    val time = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+    return "${time.toLocalDate().fullTitle(today)}, ${DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH).format(time)}"
 }
 
 @Composable
@@ -209,7 +253,7 @@ private fun BackupCard(model: SettingsViewModel) {
         }
     }
     Card(padding = PaddingValues(14.dp)) {
-        Heading("Backup")
+        Heading("Backup by hand")
         Text(
             "Saves your total, every entry, your goals and the advice chat to a file. Choose Google Drive to keep it off this phone.",
             Modifier.padding(top = 2.dp, bottom = 10.dp), color = palette.muted, fontSize = 15.sp,

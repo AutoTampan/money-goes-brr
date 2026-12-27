@@ -37,6 +37,7 @@ import app.moneygoesbrr.widget.SpendingWidget
 fun SettingsScreen(model: SettingsViewModel, open: (Route) -> Unit, back: () -> Unit, show: (Message) -> Unit) {
     val theme by model.theme.collectAsStateWithLifecycle()
     val categories by model.categories.collectAsStateWithLifecycle()
+    val autoBackup by model.autoBackup.collectAsStateWithLifecycle()
     val repeats by model.repeats.collectAsStateWithLifecycle()
     // The key page may have changed it.
     LaunchedEffect(Unit) { model.loadKey() }
@@ -47,7 +48,10 @@ fun SettingsScreen(model: SettingsViewModel, open: (Route) -> Unit, back: () -> 
         }
         Rows {
             SettingsRow(Icons.Key, "AI", model.hasKey?.let { if (it) "Gemini" else "Free" }) { open(Route.GeminiKey) }
-            SettingsRow(Icons.Up, "Backup and reset") { open(Route.Records) }
+            SettingsRow(
+                Icons.Up, "Backup and reset",
+                if (autoBackup.failing) "Not working" else if (autoBackup.on) "Automatic" else null,
+            ) { open(Route.Records) }
             // Only where the home screen can take a widget from here. On other phones, it is in the widget list.
             val context = LocalContext.current
             if (remember { SpendingWidget.canAdd(context) }) {

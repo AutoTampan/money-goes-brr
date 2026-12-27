@@ -142,6 +142,8 @@ fun MonthScreen(
     val goals by model.goals.collectAsStateWithLifecycle()
     val hasTotal by model.hasTotal.collectAsStateWithLifecycle()
     val tab by model.tab.collectAsStateWithLifecycle()
+    val recap by model.recap.collectAsStateWithLifecycle()
+    val autoBackup by model.autoBackup.collectAsStateWithLifecycle()
     val planPage by plan.page.collectAsStateWithLifecycle()
     val hasNews = !recorded.isEmpty || model.asks.isNotEmpty() || model.unused.isNotEmpty()
 
@@ -201,6 +203,16 @@ fun MonthScreen(
             Appearing(model.unsure != null) { UnsureCard(model) }
             Appearing(hasNews) { News(model, recorded, totals?.money, open) }
             if (tab == Tab.HOME) {
+                Appearing(autoBackup.stopped) { BackupStoppedCard { open(Route.Records) } }
+                Appearing(recap != null) {
+                    lastOf(recap)?.let {
+                        // The recap of an earlier month is part of that month's page.
+                        val ownPage = it.month == month
+                        RecapCard(
+                            it, if (ownPage) null else ({ model.moveMonth(-1) }), if (ownPage) null else ({ model.closeRecap(it) }),
+                        )
+                    }
+                }
                 val card = planPage?.takeIf { it.onHome && totals?.isCurrent == true }
                 Appearing(card != null) {
                     lastOf(card)?.let { Box(Modifier.padding(outside)) { PlanCard(it, open, { model.show(Tab.PLAN) }, plan::notNow) } }
