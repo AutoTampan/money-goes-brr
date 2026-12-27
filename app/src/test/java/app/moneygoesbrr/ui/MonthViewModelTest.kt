@@ -9,6 +9,7 @@ import app.moneygoesbrr.FakeAi
 import app.moneygoesbrr.FakeCipher
 import app.moneygoesbrr.data.AppDatabase
 import app.moneygoesbrr.ui.month.MonthViewModel
+import app.moneygoesbrr.backup.FakePlaces
 import app.moneygoesbrr.update.FakeUpdates
 import java.time.LocalDate
 import kotlinx.coroutines.MainScope
@@ -22,7 +23,7 @@ class MonthViewModelTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val graph = AppGraph(
         AppDatabase.inMemory(context), context.getSharedPreferences("month", Context.MODE_PRIVATE),
-        FakeCipher, { FakeAi() }, { FakeAi() }, { today }, FakeUpdates(context.cacheDir, MainScope()).updater, "1.2",
+        FakeCipher, { FakeAi() }, { FakeAi() }, { today }, FakeUpdates(context.cacheDir, MainScope()).updater, FakePlaces(), "1.2",
     )
 
     @Test fun followsTheCalendarIntoANewMonth() {

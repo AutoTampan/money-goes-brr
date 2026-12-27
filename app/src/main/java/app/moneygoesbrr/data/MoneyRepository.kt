@@ -1,6 +1,8 @@
 package app.moneygoesbrr.data
 
 import androidx.room.withTransaction
+import app.moneygoesbrr.advice.Recap
+import app.moneygoesbrr.advice.recapOf
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.CategoryTotal
 import app.moneygoesbrr.model.Direction
@@ -62,6 +64,12 @@ class MoneyRepository(
         val (spending, income) = totals.partition { it.category.direction == Direction.OUT }
         MonthSummary(spending.sumOf { it.total }, income.sumOf { it.total }, spending, moved)
     }
+
+    /** How [month] went, compared with the one before. Null when nothing was spent. */
+    fun recap(month: YearMonth): Flow<Recap?> =
+        combine(month(month), month(month.minusMonths(1)), dao.firstSpending()) { summary, before, first ->
+            recapOf(month, summary, before, first)
+        }
 
     /** What the person has now, or null until money came in or they set a total. */
     fun money(): Flow<Long?> = dao.moneyLeft()

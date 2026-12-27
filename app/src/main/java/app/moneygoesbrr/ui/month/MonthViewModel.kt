@@ -10,6 +10,7 @@ import app.moneygoesbrr.AppGraph
 import app.moneygoesbrr.Consent
 import app.moneygoesbrr.advice.Alert
 import app.moneygoesbrr.advice.AlertKind
+import app.moneygoesbrr.advice.Recap
 import app.moneygoesbrr.advice.alertFor
 import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.data.NotEnoughException
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -106,6 +108,28 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
                 ?.let { alertFor(it.summary, it.money, it.spendingCount, closed) }
         } }
         .stateIn(viewModelScope, WhileSubscribed(5_000), null)
+
+    /**
+     * How the month on screen went, once it is over. In the first days of a new month, it is about the last one,
+     * until the person closes it.
+     */
+    val recap: StateFlow<Recap?> = month
+        .flatMapLatest { month ->
+            val today = graph.today()
+            val last = month.minusMonths(1)
+            when {
+                month != YearMonth.from(today) -> graph.repo.recap(month)
+                today.dayOfMonth > RECAP_DAYS -> flowOf(null)
+                else -> combine(graph.repo.recap(last), graph.choices.closedRecap) { recap, closed ->
+                    recap.takeIf { closed != "$last" }
+                }
+            }
+        }
+        .stateIn(viewModelScope, WhileSubscribed(5_000), null)
+
+    fun closeRecap(recap: Recap) = graph.choices.closeRecap(recap.month)
+
+    val autoBackup = graph.autoBackup.state
 
     /** Whether the money starts from a total the person typed. */
     val hasTotal: StateFlow<Boolean> = graph.repo.hasTotal().stateIn(viewModelScope, WhileSubscribed(5_000), false)
@@ -312,6 +336,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
 
     private companion object {
         const val LATEST = 3
+        const val RECAP_DAYS = 7
         const val MONTH = "month"
         const val IDS = "ids"
         const val MOVES = "moves"

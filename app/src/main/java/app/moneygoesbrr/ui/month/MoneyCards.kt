@@ -77,6 +77,17 @@ fun AlertCard(current: Alert?, onClose: (AlertKind) -> Unit) {
     }
 }
 
+/** Automatic backup hasn't worked for days, so the records are at risk without the person knowing. */
+@Composable
+fun BackupStoppedCard(onFix: () -> Unit) = Card(Modifier.padding(outside), PaddingValues(16.dp), palette.raised) {
+    Heading("Automatic backup stopped")
+    Text(
+        "The app can’t save to the file you chose. Choose a new place to keep your records safe.",
+        Modifier.padding(top = 2.dp, bottom = 12.dp), color = palette.ink.copy(alpha = 0.8f), fontSize = 15.sp,
+    )
+    PillButton("Fix it", onFix, strong = true)
+}
+
 @Composable
 fun UnsureCard(model: MonthViewModel) {
     val line = lastOf(model.unsure) ?: return
