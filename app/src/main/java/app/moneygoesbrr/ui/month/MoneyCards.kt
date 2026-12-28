@@ -88,6 +88,21 @@ fun BackupStoppedCard(onFix: () -> Unit) = Card(Modifier.padding(outside), Paddi
     PillButton("Fix it", onFix, strong = true)
 }
 
+/** The records were damaged, so the app is empty. This stays until the person decides, because new records can hide it. */
+@Composable
+fun DamagedCard(onRestore: () -> Unit, onStartOver: () -> Unit) = Card(Modifier.padding(outside), PaddingValues(16.dp), palette.raised) {
+    Heading("Your records were damaged")
+    Text(
+        "This phone couldn’t read them any more, so the app is empty. If you have a backup, restore it to get them back. " +
+            "Automatic backup waits, so it can’t replace your last copy.",
+        Modifier.padding(top = 2.dp, bottom = 12.dp), color = palette.ink.copy(alpha = 0.8f), fontSize = 15.sp,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PillButton("Restore a backup", onRestore, strong = true)
+        PillButton("Start over", onStartOver)
+    }
+}
+
 @Composable
 fun UnsureCard(model: MonthViewModel) {
     val line = lastOf(model.unsure) ?: return

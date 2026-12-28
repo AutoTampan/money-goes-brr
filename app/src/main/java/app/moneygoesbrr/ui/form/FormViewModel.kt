@@ -1,5 +1,6 @@
 package app.moneygoesbrr.ui.form
 
+import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,7 +47,7 @@ class FormViewModel(
     val amount: Long? get() = fields?.let { readRupiahField(it.amount) }
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             categories = graph.repo.categories().first()
             original = if (editing) graph.repo.entry(entryId) else null
             val entry = original
@@ -118,7 +119,9 @@ class FormViewModel(
     private fun work(block: suspend () -> Unit) {
         if (working) return
         working = true
-        viewModelScope.launch { block() }
+        viewModelScope.launch(graph.saving) {
+            try { block() } catch (e: SQLiteException) { working = false; throw e }
+        }
     }
 
     private companion object { const val KEY = "fields" }

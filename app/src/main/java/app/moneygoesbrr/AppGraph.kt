@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
+import android.database.sqlite.SQLiteException
 import android.os.SystemClock
 import androidx.core.content.pm.PackageInfoCompat
 import app.moneygoesbrr.advice.Advisor
@@ -34,11 +35,14 @@ import app.moneygoesbrr.widget.widgetState
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,6 +51,8 @@ import okhttp3.OkHttpClient
 
 /** Who gets the records that an answer needs. */
 enum class Consent { GOOGLE, FREE_AI }
+
+const val NOT_SAVED = "Couldn’t save that. Your phone may be out of space."
 
 /** The objects the whole app shares. */
 class AppGraph(
@@ -65,12 +71,34 @@ class AppGraph(
     val keys = KeyStorage(prefs, cipher)
     val theme = ThemeStorage(prefs)
     val choices = ChoiceStorage(prefs)
-    val autoBackup = AutoBackup(prefs, places, repo::snapshot, MainScope())
+    val autoBackup = AutoBackup(prefs, places, repo::snapshot, MainScope(), { choices.damaged.value })
     private val ai = ChosenAi({ keys.key() != null }, { choices.freeAiAllowed }, gemini(keys), freeAi(choices))
     val chat = ChatRepository(db)
     val advisor = Advisor(repo, chat, ai, today)
     val planner = SalaryPlanner(repo, ai, today)
     val recorder = EntryRecorder(repo, ai, today)
+
+    private val unsaved = Channel<Unit>(Channel.CONFLATED)
+
+    /** Something wasn't saved, most likely because the phone's storage is full. */
+    val notSaved = unsaved.receiveAsFlow()
+
+    /** For every launch that saves something. A full phone then gives a message, and doesn't close the app. */
+    val saving = CoroutineExceptionHandler { _, e ->
+        if (e is SQLiteException) unsaved.trySend(Unit)
+        else Thread.currentThread().let { it.uncaughtExceptionHandler?.uncaughtException(it, e) }
+    }
+
+    /** Like [saving], for the scope of a page, which an error would end. */
+    suspend fun trySaving(block: suspend () -> Unit) {
+        try { block() } catch (_: SQLiteException) { unsaved.trySend(Unit) }
+    }
+
+    /** The person goes on without the damaged records. Their last automatic copy stays as it is. */
+    suspend fun startOver() {
+        autoBackup.turnOff()
+        choices.setDamaged(false)
+    }
 
     /** What the person has to agree to before the next question in the chat, or null when they did. */
     suspend fun missingConsent(): Consent? {
@@ -124,6 +152,7 @@ class AppGraph(
     /** Replaces every record with those of a backup. */
     suspend fun restore(snapshot: Snapshot) {
         repo.replaceAll(snapshot)
+        choices.setDamaged(false)
         // Open questions may name a category or goal that is another one now.
         resetCount.value++
         recordDue()
@@ -131,9 +160,9 @@ class AppGraph(
 }
 
 class MoneyApp : Application() {
-    val graph by lazy {
+    val graph: AppGraph by lazy {
         AppGraph(
-            db = AppDatabase.open(this),
+            db = AppDatabase.open(this) { graph.choices.setDamaged(true) },
             prefs = getSharedPreferences("settings", Context.MODE_PRIVATE),
             cipher = KeystoreCipher,
             gemini = { keys ->

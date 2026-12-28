@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
@@ -66,7 +67,8 @@ class SpendingWidget : AppWidgetProvider() {
             val manager: AppWidgetManager = AppWidgetManager.getInstance(context) ?: return@withLock
             val ids = manager.getAppWidgetIds(name(context))
             if (ids.isEmpty()) return@withLock
-            graph.recordDue()
+            // On a full phone, it still shows what there is.
+            try { graph.recordDue() } catch (_: SQLiteException) { }
             val views = WidgetViews(context, graph.widgetState().first())
             ids.forEach { manager.updateAppWidget(it, draw(context, views, manager.getAppWidgetOptions(it))) }
             // A new month starts empty, even when nobody opens the app. This doesn't wake the phone.

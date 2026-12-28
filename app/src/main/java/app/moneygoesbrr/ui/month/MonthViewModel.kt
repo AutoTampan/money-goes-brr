@@ -131,6 +131,11 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
 
     val autoBackup = graph.autoBackup.state
 
+    /** Whether the records were damaged and are gone. */
+    val damaged = graph.choices.damaged
+
+    fun startOver() { viewModelScope.launch(graph.saving) { graph.startOver() } }
+
     /** Whether the money starts from a total the person typed. */
     val hasTotal: StateFlow<Boolean> = graph.repo.hasTotal().stateIn(viewModelScope, WhileSubscribed(5_000), false)
 
@@ -190,7 +195,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
 
     fun refuse() { needsConsent = false }
 
-    init { viewModelScope.launch { graph.resets.drop(1).collect { forgetAll() } } }
+    init { viewModelScope.launch(graph.saving) { graph.resets.drop(1).collect { forgetAll() } } }
 
     /** After a reset, nothing about the old records stays on screen. */
     private fun forgetAll() {
@@ -329,7 +334,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         busy = true
         problem = null
         notice = null
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             try { block() } finally { busy = false }
         }
     }

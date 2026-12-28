@@ -3,6 +3,7 @@ package app.moneygoesbrr.backup
 import android.content.ContentResolver
 import android.content.Intent
 import android.content.SharedPreferences
+import android.database.sqlite.SQLiteException
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import app.moneygoesbrr.model.Snapshot
@@ -73,6 +74,8 @@ class AutoBackup(
     private val places: BackupPlaces,
     private val snapshot: suspend () -> Snapshot,
     private val scope: CoroutineScope,
+    /** Whether the records were lost. The last copy may be all that is left of them, so nothing may replace it. */
+    private val damaged: () -> Boolean = { false },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val now = MutableStateFlow(read(failing = false))
@@ -114,13 +117,18 @@ class AutoBackup(
     fun update(): Job = scope.launch {
         saving.withLock {
             val place = place ?: return@launch
-            val text = text()
-            if (fingerprint(text) == prefs.getString(SAVED, null)) return@launch
-            try { save(place, text) } catch (_: IOException) { now.value = read(failing = true) }
+            try {
+                val text = text()
+                // Reading the records is what finds the damage, so this comes after it.
+                if (damaged() || fingerprint(text) == prefs.getString(SAVED, null)) return@launch
+                save(place, text)
+            } catch (_: IOException) { now.value = read(failing = true) }
         }
     }
 
-    private suspend fun text() = withContext(Dispatchers.Default) { BackupCodec.encode(snapshot()) }
+    private suspend fun text() = withContext(Dispatchers.Default) {
+        try { BackupCodec.encode(snapshot()) } catch (e: SQLiteException) { throw IOException(e) }
+    }
 
     private suspend fun save(place: String, text: String) {
         // Writing may stop halfway, and then the file no longer holds what was saved before.

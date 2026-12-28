@@ -18,6 +18,7 @@ import app.moneygoesbrr.model.total
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.abs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -30,6 +31,12 @@ object BackupCodec {
 
     /** Ending a goal takes out everything it holds at once, which may be more than one entry can be. */
     private const val MOST_OUT = MAX_AMOUNT * 1_000
+
+    /** Android can't read a record of more than about 2 MB back, and then the app couldn't open. */
+    private const val MOST_LETTERS = 100_000
+
+    /** A new record gets the number after the highest one, so there has to be one. */
+    private const val HIGHEST_ID = Long.MAX_VALUE / 2
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
     // `app` and `version` have no defaults, so they are always written and always required.
@@ -145,10 +152,26 @@ object BackupCodec {
             // Every month since then is recorded, so a day long ago would fill the app.
             require(it.day in 1..31 && it.next.year in 2000..9999) { "Repeat on an impossible day" }
         }
+        checkIds(snapshot)
+        checkTexts(snapshot)
         checkGoals(snapshot.goals, snapshot.moves)
         checkPlans(snapshot.plans, snapshot.goals)
         val messages = snapshot.chat?.messages.orEmpty()
         require(messages.distinctBy { it.id }.size == messages.size && messages.all { it.id > 0 }) { "Repeated message" }
+    }
+
+    private fun checkIds(snapshot: Snapshot) {
+        // Entries, moves and repeats get new ids.
+        val ids = snapshot.categories.map { it.id } + snapshot.goals.map { it.id } + snapshot.chat?.messages.orEmpty().map { it.id }
+        require(ids.all { it <= HIGHEST_ID }) { "Impossible id" }
+    }
+
+    private fun checkTexts(snapshot: Snapshot) {
+        val texts = snapshot.categories.asSequence().flatMap { listOf(it.name, it.builtInKey.orEmpty()) } +
+            snapshot.entries.asSequence().map { it.description } + snapshot.repeats.map { it.description } +
+            snapshot.goals.map { it.name } + snapshot.chat?.messages.orEmpty().map { it.text } +
+            snapshot.chat?.notes?.text.orEmpty() + snapshot.plans.map { json.encodeToString(it.parts) }
+        require(texts.all { it.length <= MOST_LETTERS }) { "Text too long" }
     }
 
     private fun checkPlans(plans: List<SalaryPlan>, goals: List<Goal>) {
@@ -168,6 +191,8 @@ object BackupCodec {
         val open = goals.filter { !it.closed }
         require(open.distinctBy { it.name.lowercase() }.size == open.size) { "Repeated goal name" }
         require(moves.all { it.amount != 0L && it.amount in -MOST_OUT..MAX_AMOUNT }) { "Move out of range" }
+        // More than the database can add up.
+        require(moves.sumOf { abs(it.amount).toDouble() } < Long.MAX_VALUE / 2) { "Moves out of range" }
         val saved = moves.groupBy { it.goalId }.mapValues { (_, all) -> all.sumOf { it.amount } }
         require(goals.map { it.id }.containsAll(saved.keys)) { "Move without its goal" }
         goals.forEach {

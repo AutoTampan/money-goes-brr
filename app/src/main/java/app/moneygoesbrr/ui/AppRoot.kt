@@ -25,6 +25,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.moneygoesbrr.AppGraph
+import app.moneygoesbrr.NOT_SAVED
 import app.moneygoesbrr.data.Closed
 import app.moneygoesbrr.data.ThemeChoice
 import app.moneygoesbrr.ui.advice.AdviceViewModel
@@ -137,12 +139,13 @@ fun AppRoot(graph: AppGraph, playIntro: Boolean = true) {
                     snackbar.currentSnackbarData?.dismiss()
                     val duration = if (message.action == null) SnackbarDuration.Short else SnackbarDuration.Long
                     val result = snackbar.showSnackbar(message.text, message.action, duration = duration)
-                    if (result == SnackbarResult.ActionPerformed) message.onAction()
+                    if (result == SnackbarResult.ActionPerformed) graph.trySaving(message.onAction)
                 }
             }
             LifecycleEventEffect(Lifecycle.Event.ON_START) {
-                scope.launch { recordedMessage(graph)?.let(::show) }
+                scope.launch { graph.trySaving { recordedMessage(graph)?.let(::show) } }
             }
+            LaunchedEffect(Unit) { graph.notSaved.collect { show(Message(NOT_SAVED)) } }
             Pages(graph, ::show)
             AnimatedVisibility(
                 intro, enter = EnterTransition.None, exit = fadeOut(tween(350)) + scaleOut(tween(350), 1.08f),

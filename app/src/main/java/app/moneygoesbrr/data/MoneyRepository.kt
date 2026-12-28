@@ -27,9 +27,12 @@ import app.moneygoesbrr.model.total
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /** What one save made, so Undo can take all of it back. */
 data class Saved(val entryIds: List<Long>, val moveIds: List<Long>)
@@ -99,8 +102,9 @@ class MoneyRepository(
     suspend fun entry(id: Long): Entry? = dao.entry(id)?.toModel()
 
     /** The category each description last had, by lower-case description. */
-    suspend fun history(): Map<String, Long> =
+    suspend fun history(): Map<String, Long> = withContext(Dispatchers.Default) {
         dao.usedCategories().associate { it.description.lowercase() to it.categoryId }
+    }
 
     suspend fun add(drafts: List<Draft>): List<Long> = save(drafts, emptyList()).entryIds
 
@@ -262,7 +266,7 @@ class MoneyRepository(
             today, plans.map { it.toModel() }, repeats, entries.map { it.toModel() }, categories,
             moves.map { it.toModel() }, goals.map { it.toModel() },
         )
-    }
+    }.flowOn(Dispatchers.Default) // It goes through every entry, which would stop the screen after years of them.
 
     /** The time to give a plan that leaves out everything recorded so far. */
     fun now(): Long = clock()

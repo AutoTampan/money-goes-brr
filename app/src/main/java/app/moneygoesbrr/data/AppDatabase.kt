@@ -17,6 +17,8 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Update
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.PlanPart
 import java.time.LocalDate
@@ -178,14 +180,33 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun plans(): PlanDao
 
     companion object {
-        fun open(context: Context, name: String = "money.db"): AppDatabase =
+        /** [onDamaged] is called when the file can't be read any more. Android then deletes it, and the app starts empty. */
+        fun open(context: Context, name: String = "money.db", onDamaged: () -> Unit = {}): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
+                .openHelperFactory { FrameworkSQLiteOpenHelperFactory().create(it.telling(onDamaged)) }
                 .addCallback(FirstCategories).build()
 
         fun inMemory(context: Context): AppDatabase =
             Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
                 .addCallback(FirstCategories).allowMainThreadQueries().build()
     }
+}
+
+private fun SupportSQLiteOpenHelper.Configuration.telling(onDamaged: () -> Unit): SupportSQLiteOpenHelper.Configuration {
+    val room = callback
+    val telling = object : SupportSQLiteOpenHelper.Callback(room.version) {
+        override fun onConfigure(db: SupportSQLiteDatabase) = room.onConfigure(db)
+        override fun onCreate(db: SupportSQLiteDatabase) = room.onCreate(db)
+        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = room.onUpgrade(db, oldVersion, newVersion)
+        override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = room.onDowngrade(db, oldVersion, newVersion)
+        override fun onOpen(db: SupportSQLiteDatabase) = room.onOpen(db)
+        override fun onCorruption(db: SupportSQLiteDatabase) {
+            onDamaged()
+            room.onCorruption(db)
+        }
+    }
+    return SupportSQLiteOpenHelper.Configuration.builder(context).name(name).callback(telling)
+        .noBackupDirectory(useNoBackupDirectory).allowDataLossOnRecovery(allowDataLossOnRecovery).build()
 }
 
 private object FirstCategories : RoomDatabase.Callback() {
