@@ -96,6 +96,23 @@ class BackupCodecTest {
         refuses(snapshot.copy(plans = listOf(plan.copy(parts = listOf(PlanPart("Laptop", 1, saving = true, goalId = 9))))))
     }
 
+    /** Files like these would restore, and then the app couldn't open or save any more. */
+    @Test fun refusesHarmfulFiles() {
+        val last = Long.MAX_VALUE
+        refuses(snapshot.copy(categories = testCategories + testCategories[0].copy(id = last, name = "New")))
+        refuses(snapshot.copy(goals = listOf(Goal(last, "Laptop", 1, null))))
+        refuses(snapshot.copy(chat = Chat(listOf(ChatMessage(last, true, "hi", entry.date)))))
+        refuses(snapshot.copy(entries = listOf(entry.copy(description = "a".repeat(3_000_000)))))
+        refuses(snapshot.copy(chat = Chat(listOf(ChatMessage(1, true, "a".repeat(3_000_000), entry.date)))))
+        // Together these pass the largest number there is, and come out above zero again.
+        val moves = (1L..9_300).map { GoalMove(it, 1, -999_999_999_999_000, entry.date, 1) }
+        refuses(snapshot.copy(goals = listOf(Goal(1, "Laptop", 1, null)), moves = moves))
+        refuses("[".repeat(1_000_000))
+        // Something unknown is skipped, however deep it goes.
+        val deep = good.replaceFirst("{", "{\"extra\": " + "[".repeat(200_000) + "]".repeat(200_000) + ",")
+        assertEquals(snapshot, BackupCodec.decode(deep))
+    }
+
     @Test fun refusesOtherFiles() {
         listOf("", "{}", "[]", "hello", good.take(good.length / 2),
             good.replace("money goes brr", "other app"),

@@ -1,5 +1,6 @@
 package app.moneygoesbrr.ui.goals
 
+import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,7 +47,7 @@ class GoalViewModel(private val graph: AppGraph, private val id: Long) : ViewMod
     private fun work(block: suspend () -> Unit) {
         if (working) return
         working = true
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             // The dialogs only allow what the goal holds, so this is a goal that just changed. The page shows it.
             try { block() } catch (_: GoalException) { } finally { working = false }
         }
@@ -73,7 +74,7 @@ class GoalFormViewModel(private val graph: AppGraph, private val saved: SavedSta
     val target: Long? get() = fields?.let { readRupiahField(it.target) }
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             val progress = graph.repo.goals().first().find { it.goal.id == id }
             held = progress?.saved ?: 0
             fields = restored() ?: progress?.goal?.let { GoalFields(it.name, "${it.target}", it.month) } ?: GoalFields()
@@ -104,7 +105,7 @@ class GoalFormViewModel(private val graph: AppGraph, private val saved: SavedSta
     private fun work(done: () -> Unit, block: suspend () -> Unit) {
         if (working) return
         working = true
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             try {
                 block()
                 done() // The page closes, so a second tap must do nothing.
@@ -114,6 +115,9 @@ class GoalFormViewModel(private val graph: AppGraph, private val saved: SavedSta
             } catch (e: GoalException) {
                 problem = e.message
                 working = false
+            } catch (e: SQLiteException) {
+                working = false
+                throw e
             }
         }
     }

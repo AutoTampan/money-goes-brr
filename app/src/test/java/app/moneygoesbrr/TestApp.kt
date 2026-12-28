@@ -87,8 +87,9 @@ class TestApp(private val compose: ComposeContentTestRule) {
     val ai = FakeAi()
     val updates = FakeUpdates(context.cacheDir, MainScope())
     val places = FakePlaces()
+    private val db = AppDatabase.inMemory(context)
     val graph = AppGraph(
-        db = AppDatabase.inMemory(context),
+        db = db,
         prefs = context.getSharedPreferences("ui-test", Context.MODE_PRIVATE),
         cipher = FakeCipher,
         gemini = { ai },
@@ -100,6 +101,13 @@ class TestApp(private val compose: ComposeContentTestRule) {
     )
     init { graph.choices.freeAiAllowed = true }
     val entries get() = runBlocking { graph.repo.snapshot().entries }
+
+    /** Leaves no room to save anything, or gives it back. */
+    fun fillPhone(full: Boolean = true) {
+        val sql = db.openHelper.writableDatabase
+        fun number(pragma: String) = sql.query("PRAGMA $pragma").use { it.moveToFirst(); it.getLong(0) }
+        number("max_page_count=${if (full) number("page_count") else 1_000_000}")
+    }
 
     fun start(intro: Boolean = false) = compose.setContent { AppRoot(graph, playIntro = intro) }
 

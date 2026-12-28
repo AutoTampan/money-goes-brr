@@ -42,7 +42,7 @@ class AdviceViewModel(private val graph: AppGraph, private val saved: SavedState
     private var shortening: Job? = null
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             graph.resets.drop(1).collect {
                 // An answer about the old records must not land in the emptied chat.
                 asking?.cancel()
@@ -67,7 +67,7 @@ class AdviceViewModel(private val graph: AppGraph, private val saved: SavedState
     fun send() {
         val question = text.trim()
         if (question.isEmpty() || pending != null || asking?.isActive == true) return
-        asking = viewModelScope.launch {
+        asking = viewModelScope.launch(graph.saving) {
             needsConsent = graph.missingConsent()
             if (needsConsent != null) return@launch
             problem = null
@@ -84,7 +84,7 @@ class AdviceViewModel(private val graph: AppGraph, private val saved: SavedState
             } finally {
                 pending = null
             }
-            if (shortening?.isActive != true) shortening = viewModelScope.launch { graph.advisor.shorten() }
+            if (shortening?.isActive != true) shortening = viewModelScope.launch(graph.saving) { graph.advisor.shorten() }
         }
     }
 

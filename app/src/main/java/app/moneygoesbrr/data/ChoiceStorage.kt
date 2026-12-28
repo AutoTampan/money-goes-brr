@@ -107,6 +107,17 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         closedRecapNow.value = month?.toString()
     }
 
+    private val damagedNow = MutableStateFlow(prefs.getBoolean(DAMAGED, false))
+
+    /** Whether the records were damaged and Android deleted them, until the person restored a copy or starts over. */
+    val damaged: StateFlow<Boolean> = damagedNow.asStateFlow()
+
+    fun setDamaged(value: Boolean) {
+        // Written at once, because the app may close right after it finds the damage.
+        prefs.edit(commit = true) { putBoolean(DAMAGED, value) }
+        damagedNow.value = value
+    }
+
     /** Lets every closed alert show again. */
     fun forgetClosedAlerts() {
         prefs.edit { remove(CLOSED) }
@@ -125,5 +136,6 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         const val CHAT = "chat_allowed"
         const val RECAP = "closed_recap"
         const val CLOSED = "closed_alerts"
+        const val DAMAGED = "records_damaged"
     }
 }

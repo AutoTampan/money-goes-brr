@@ -1,11 +1,13 @@
 package app.moneygoesbrr.ui.settings
 
+import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.moneygoesbrr.AppGraph
+import app.moneygoesbrr.NOT_SAVED
 import app.moneygoesbrr.ai.DEFAULT_MODEL
 import app.moneygoesbrr.backup.BackupCodec
 import app.moneygoesbrr.backup.BadBackupException
@@ -47,7 +49,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         private set
     private var toRestore: Snapshot? = null
 
-    init { viewModelScope.launch { loadKey() } }
+    init { viewModelScope.launch(graph.saving) { loadKey() } }
 
     suspend fun loadKey() {
         hasKey = graph.keys.key() != null
@@ -59,7 +61,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     fun chooseTheme(choice: ThemeChoice) = graph.theme.set(choice)
 
     fun saveKey(value: String?) {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             try {
                 graph.keys.setKey(value)
             } catch (_: GeneralSecurityException) {
@@ -72,7 +74,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun saveModel(value: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             graph.keys.setModel(value)
             loadKey()
         }
@@ -83,16 +85,16 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     suspend fun renameCategory(id: Long, name: String) = reason { graph.repo.renameCategory(id, name) }
 
     private suspend fun reason(block: suspend () -> Unit): String? =
-        try { block(); null } catch (e: IllegalArgumentException) { e.message }
+        try { block(); null } catch (e: IllegalArgumentException) { e.message } catch (_: SQLiteException) { NOT_SAVED }
 
     fun deleteCategory(id: Long) {
-        viewModelScope.launch { reason { graph.repo.deleteCategory(id) }?.let { message = it } }
+        viewModelScope.launch(graph.saving) { reason { graph.repo.deleteCategory(id) }?.let { message = it } }
     }
 
     suspend fun backupText(): String = withContext(Dispatchers.Default) { BackupCodec.encode(graph.repo.snapshot()) }
 
     fun saveBackup(write: (String) -> Unit) {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             message = try {
                 val text = backupText()
                 withContext(Dispatchers.IO) { reached { write(text) } }
@@ -106,20 +108,20 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     val autoBackup = graph.autoBackup.state
 
     fun turnOnAutoBackup(place: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             message = if (graph.autoBackup.turnOn(place)) "Automatic backup is on" else "Couldn’t save there. Try another place."
         }
     }
 
     fun turnOffAutoBackup() {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             graph.autoBackup.turnOff()
             message = "Automatic backup is off. Your last copy stays."
         }
     }
 
     fun openBackup(read: () -> String) {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             val text = try {
                 withContext(Dispatchers.IO) { reached(read) }
             } catch (_: IOException) {
@@ -157,14 +159,14 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         message = "Restored ${entries(snapshot.entries.size)}"
     }
 
-    fun restore() { viewModelScope.launch { confirmRestore() } }
+    fun restore() { viewModelScope.launch(graph.saving) { confirmRestore() } }
 
     /** What a reset would delete, or null until [askReset] and after an answer. */
     var resetQuestion by mutableStateOf<String?>(null)
         private set
 
     fun askReset() {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             val now = graph.repo.snapshot()
             val goals = now.goals.count { !it.closed }
             if (now.entries.isEmpty() && now.goals.isEmpty() && now.total == null && now.repeats.isEmpty() &&
@@ -189,7 +191,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     fun reset() {
         if (resetQuestion == null) return
         resetQuestion = null
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             graph.reset()
             message = "All records deleted"
         }

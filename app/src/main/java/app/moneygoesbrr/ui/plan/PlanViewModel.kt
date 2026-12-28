@@ -54,7 +54,7 @@ class PlanViewModel(private val graph: AppGraph) : ViewModel() {
     fun useAsSalary(entry: Entry, show: (Message) -> Unit) {
         val category = page.value?.state?.salaryCategory ?: return
         val repo = graph.repo
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             val now = repo.entry(entry.id) ?: return@launch
             repo.update(now.copy(categoryId = category))
             show(Message("${now.description} is your salary now", "Undo") {
@@ -68,7 +68,7 @@ class PlanViewModel(private val graph: AppGraph) : ViewModel() {
         val goal = part.goalId ?: return
         if (moving) return
         moving = true
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             try {
                 // Read again, so a second tap finds nothing left to move.
                 val now = graph.repo.planState(today.value).first().now?.parts?.find { it.part == part }

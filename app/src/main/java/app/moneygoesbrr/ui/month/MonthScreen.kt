@@ -146,6 +146,7 @@ fun MonthScreen(
     val tab by model.tab.collectAsStateWithLifecycle()
     val recap by model.recap.collectAsStateWithLifecycle()
     val autoBackup by model.autoBackup.collectAsStateWithLifecycle()
+    val damaged by model.damaged.collectAsStateWithLifecycle()
     val planPage by plan.page.collectAsStateWithLifecycle()
     val hasNews = !recorded.isEmpty || model.asks.isNotEmpty() || model.unused.isNotEmpty()
 
@@ -209,6 +210,7 @@ fun MonthScreen(
             Appearing(model.unsure != null) { UnsureCard(model) }
             Appearing(hasNews) { News(model, recorded, totals?.money, open) }
             if (tab == Tab.HOME) {
+                Appearing(damaged) { DamagedCard({ open(Route.Records) }, model::startOver) }
                 Appearing(autoBackup.stopped) { BackupStoppedCard { open(Route.Records) } }
                 Appearing(recap != null) {
                     lastOf(recap)?.let {

@@ -220,6 +220,9 @@ fun PageTitle(text: String, onBack: () -> Unit) = Row(
     Text(text, Modifier.semantics { heading() }, fontSize = 22.sp, fontWeight = FontWeight.Medium)
 }
 
+/** Room for a few hundred entries at once. */
+const val MOST_TYPED = 5_000
+
 /** A text field without decoration. [label] is what screen readers say. */
 @Composable
 fun PlainField(
@@ -234,7 +237,8 @@ fun PlainField(
     onDone: (() -> Unit)? = null,
     transformation: VisualTransformation = VisualTransformation.None,
 ) = BasicTextField(
-    value, onChange,
+    // A huge text pasted by mistake would freeze the app. It is refused whole, because half an amount is a wrong one.
+    value, { if (it.length <= MOST_TYPED || it.length < value.length) onChange(it) },
     modifier.widthIn(min = 48.dp).semantics { contentDescription = label },
     readOnly = readOnly,
     textStyle = style.copy(color = palette.ink),

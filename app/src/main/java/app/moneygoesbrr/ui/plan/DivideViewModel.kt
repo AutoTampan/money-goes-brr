@@ -1,5 +1,6 @@
 package app.moneygoesbrr.ui.plan
 
+import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -77,7 +78,7 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
 
     val free: Long get() = (facts?.toDivide ?: 0) - draft?.parts.orEmpty().total
 
-    init { viewModelScope.launch { load() } }
+    init { viewModelScope.launch(graph.saving) { load() } }
 
     private suspend fun load() {
         val state = graph.repo.planState(graph.today()).first()
@@ -106,7 +107,7 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
 
     /** The person may have added a key on the way. */
     fun refresh() {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             val old = facts ?: return@launch
             val hasKey = graph.keys.key() != null
             if (hasKey == old.hasKey) return@launch
@@ -179,7 +180,7 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
         if (busy) return
         busy = true
         problem = null
-        asking = viewModelScope.launch {
+        asking = viewModelScope.launch(graph.saving) {
             try { block() } catch (e: AiException) { problem = e.problem } finally { busy = false }
         }
     }
@@ -222,10 +223,15 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
         // Runs once. The page closes afterwards, and a second tap while it does must do nothing.
         if (saving || parts.total > facts.toDivide) return
         saving = true
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             // After a plan for a whole salary, everything since payday counts in the parts.
             val started = facts.startedAt ?: if (facts.last != null) 0 else graph.repo.now()
-            graph.repo.savePlan(SalaryPlan(pay.from, pay.until, pay.amount, parts, started))
+            try {
+                graph.repo.savePlan(SalaryPlan(pay.from, pay.until, pay.amount, parts, started))
+            } catch (e: SQLiteException) {
+                saving = false
+                throw e
+            }
             graph.choices.setPlanAsks(true)
             done()
         }
@@ -236,14 +242,17 @@ class DivideViewModel(private val graph: AppGraph, private val saved: SavedState
         if (saving) return
         saving = true
         asking?.cancel()
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             val plan = graph.repo.planState(graph.today()).first().now?.plan
-            if (plan != null) {
-                graph.repo.deletePlan(plan)
-                graph.choices.setPlanAsks(false)
-                done(plan)
+            try {
+                if (plan != null) {
+                    graph.repo.deletePlan(plan)
+                    graph.choices.setPlanAsks(false)
+                    done(plan)
+                }
+            } finally {
+                saving = false
             }
-            saving = false
         }
     }
 

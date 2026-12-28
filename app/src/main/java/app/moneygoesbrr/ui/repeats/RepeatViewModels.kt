@@ -1,5 +1,6 @@
 package app.moneygoesbrr.ui.repeats
 
+import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -52,7 +53,7 @@ class RepeatFormViewModel(private val graph: AppGraph, private val saved: SavedS
     val next: LocalDate? get() = fields?.let { nextTime(it.day, today, original) }
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(graph.saving) {
             categories = graph.repo.categories().first()
             val repeat = graph.repo.repeat(id)
             original = repeat
@@ -113,7 +114,9 @@ class RepeatFormViewModel(private val graph: AppGraph, private val saved: SavedS
     private fun work(block: suspend () -> Unit) {
         if (working) return
         working = true
-        viewModelScope.launch { block() }
+        viewModelScope.launch(graph.saving) {
+            try { block() } catch (e: SQLiteException) { working = false; throw e }
+        }
     }
 
     private companion object { const val KEY = "repeat" }
