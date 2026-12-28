@@ -109,7 +109,7 @@ fun GoalFormScreen(model: GoalFormViewModel, back: () -> Unit, onDeleted: (Strin
 @Composable
 private fun MonthCard(month: YearMonth?, now: YearMonth, onChange: (YearMonth?) -> Unit) = Card {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text("When do you want it?", color = palette.muted)
+        Text("When do you want it?", Modifier.weight(1f), color = palette.muted)
         if (month == null) TextAction("Set a month", { onChange(now.plusMonths(3)) })
         else TextAction("Remove", { onChange(null) })
     }

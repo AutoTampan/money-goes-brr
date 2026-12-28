@@ -9,6 +9,7 @@ import app.moneygoesbrr.AppGraph
 import app.moneygoesbrr.ai.DEFAULT_MODEL
 import app.moneygoesbrr.backup.BackupCodec
 import app.moneygoesbrr.backup.BadBackupException
+import app.moneygoesbrr.backup.reached
 import app.moneygoesbrr.data.ThemeChoice
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.Snapshot
@@ -94,11 +95,9 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             message = try {
                 val text = backupText()
-                withContext(Dispatchers.IO) { write(text) }
+                withContext(Dispatchers.IO) { reached { write(text) } }
                 "Backup saved"
             } catch (_: IOException) {
-                "Couldn’t save the backup"
-            } catch (_: SecurityException) {
                 "Couldn’t save the backup"
             }
         }
@@ -122,11 +121,8 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     fun openBackup(read: () -> String) {
         viewModelScope.launch {
             val text = try {
-                withContext(Dispatchers.IO) { read() }
+                withContext(Dispatchers.IO) { reached(read) }
             } catch (_: IOException) {
-                message = "Couldn’t open that file"
-                return@launch
-            } catch (_: SecurityException) {
                 message = "Couldn’t open that file"
                 return@launch
             }
@@ -157,8 +153,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     suspend fun confirmRestore() {
         val snapshot = toRestore ?: return
         cancelRestore()
-        graph.repo.replaceAll(snapshot)
-        graph.recordDue()
+        graph.restore(snapshot)
         message = "Restored ${entries(snapshot.entries.size)}"
     }
 

@@ -25,10 +25,17 @@ class FakePlaces : BackupPlaces {
     var writes = 0
     var works = true
 
+    /** Writing stops halfway, after the old copy is already gone. */
+    var breaks = false
+
     override fun keep(place: String) { kept += place }
     override fun letGo(place: String) { kept -= place }
     override fun write(place: String, text: String) {
         if (!works || place !in kept) throw IOException()
+        if (breaks) {
+            files[place] = text.take(text.length / 2)
+            throw IOException()
+        }
         writes++
         files[place] = text
     }
@@ -118,5 +125,30 @@ class AutoBackupTest {
         assertEquals(1, entriesIn("drive"))
         assertEquals(AutoBackupState(), backup.state.value)
         assertEquals(emptySet<String>(), places.kept)
+    }
+
+    @Test fun aHalfWrittenCopyIsReplacedEvenWhenTheChangeWasUndone() = runBlocking {
+        spend(15_000)
+        backup.turnOn("drive")
+        spend(5_000)
+        places.breaks = true
+        backup.update().join()
+        // Now the records are the same as in the last good copy, but that copy is gone.
+        repo.delete(listOf(repo.snapshot().entries.last().id))
+        places.breaks = false
+        start().update().join()
+        assertEquals(1, entriesIn("drive"))
+    }
+
+    @Test fun choosingTheSamePlaceAgainSaysWhenItBreaks() = runBlocking {
+        spend(15_000)
+        backup.turnOn("drive")
+        places.breaks = true
+        assertFalse(backup.turnOn("drive"))
+        assertTrue(backup.state.value.failing)
+        places.breaks = false
+        backup.update().join()
+        assertEquals(1, entriesIn("drive"))
+        assertFalse(backup.state.value.failing)
     }
 }

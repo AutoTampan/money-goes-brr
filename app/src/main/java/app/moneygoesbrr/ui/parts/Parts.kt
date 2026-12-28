@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.moneygoesbrr.ui.theme.Red
@@ -110,6 +113,13 @@ fun RoundButton(
     LineIcon(icon, tint = tint)
 }
 
+/** Things that share a line at the normal text size need a line each with large text. */
+@Composable
+internal fun largeText(): Boolean = LocalDensity.current.fontScale > 1.25f
+
+/** Makes one line of text smaller than [most] when it doesn't fit, such as with large text on a small phone. */
+internal fun shrinking(most: TextUnit) = TextAutoSize.StepBased(minOf(8.sp, most, compareBy { it.value }), most, 0.5.sp)
+
 /** [strong] buttons are red. */
 @Composable
 fun PillButton(
@@ -124,14 +134,15 @@ fun PillButton(
 ) {
     Text(
         text, Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        color = if (strong) Color.White else palette.ink, fontWeight = FontWeight.Medium, maxLines = 1,
+        color = if (strong) Color.White else palette.ink, autoSize = shrinking(LocalTextStyle.current.fontSize),
+        fontWeight = FontWeight.Medium, maxLines = 1,
     )
 }
 
 @Composable
 fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
     Pressable(onClick, modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
-        Text(text, Modifier.padding(horizontal = 8.dp), palette.accentText, fontWeight = FontWeight.Medium)
+        Text(text, Modifier.padding(horizontal = 8.dp), palette.accentText, fontWeight = FontWeight.Medium, softWrap = false)
     }
 
 @Composable
@@ -139,7 +150,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, background: Color
     val color by animateColorAsState(if (selected) Color.White else palette.ink, tween(200), label = "chip")
     Pressable(
         onClick, Modifier.heightIn(min = 44.dp), background = if (selected) Red else background, selected = selected,
-    ) { Text(text, Modifier.padding(horizontal = 16.dp), color, maxLines = 1) }
+    ) { Text(text, Modifier.padding(horizontal = 16.dp), color, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 /** A row of choices with a red marker that slides to the chosen one. */

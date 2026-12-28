@@ -24,6 +24,7 @@ import app.moneygoesbrr.data.KeystoreCipher
 import app.moneygoesbrr.data.MoneyRepository
 import app.moneygoesbrr.data.ThemeStorage
 import app.moneygoesbrr.model.Entry
+import app.moneygoesbrr.model.Snapshot
 import app.moneygoesbrr.record.EntryRecorder
 import app.moneygoesbrr.update.AndroidInstaller
 import app.moneygoesbrr.update.UpdateClient
@@ -38,9 +39,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
@@ -103,7 +104,7 @@ class AppGraph(
 
     private val resetCount = MutableStateFlow(0)
 
-    /** Goes up with each reset, so an open page can drop what it still shows of the old records. */
+    /** Goes up with each reset or restore, so an open page can drop what it still shows of the old records. */
     val resets = resetCount.asStateFlow()
 
     /**
@@ -118,6 +119,14 @@ class AppGraph(
         choices.setSkippedPlan(null)
         choices.setPlanAsks(true)
         resetCount.value++
+    }
+
+    /** Replaces every record with those of a backup. */
+    suspend fun restore(snapshot: Snapshot) {
+        repo.replaceAll(snapshot)
+        // Open questions may name a category or goal that is another one now.
+        resetCount.value++
+        recordDue()
     }
 }
 

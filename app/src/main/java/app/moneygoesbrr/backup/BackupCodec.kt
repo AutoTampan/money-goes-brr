@@ -27,6 +27,9 @@ class BadBackupException(message: String, cause: Throwable? = null) : Exception(
 object BackupCodec {
     private const val APP = "money goes brr"
     private const val VERSION = 7
+
+    /** Ending a goal takes out everything it holds at once, which may be more than one entry can be. */
+    private const val MOST_OUT = MAX_AMOUNT * 1_000
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
     // `app` and `version` have no defaults, so they are always written and always required.
@@ -164,7 +167,7 @@ object BackupCodec {
         require(goals.all { it.name.isNotBlank() && it.target in 1..MAX_AMOUNT }) { "Goal without a name or target" }
         val open = goals.filter { !it.closed }
         require(open.distinctBy { it.name.lowercase() }.size == open.size) { "Repeated goal name" }
-        require(moves.all { it.amount != 0L && it.amount in -MAX_AMOUNT..MAX_AMOUNT }) { "Move out of range" }
+        require(moves.all { it.amount != 0L && it.amount in -MOST_OUT..MAX_AMOUNT }) { "Move out of range" }
         val saved = moves.groupBy { it.goalId }.mapValues { (_, all) -> all.sumOf { it.amount } }
         require(goals.map { it.id }.containsAll(saved.keys)) { "Move without its goal" }
         goals.forEach {

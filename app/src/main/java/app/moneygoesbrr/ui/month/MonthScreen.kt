@@ -53,14 +53,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -81,10 +82,10 @@ import app.moneygoesbrr.text.readAmount
 import app.moneygoesbrr.ui.Message
 import app.moneygoesbrr.ui.Route
 import app.moneygoesbrr.ui.advice.AdviceChat
-import app.moneygoesbrr.ui.advice.ConsentDialog
 import app.moneygoesbrr.ui.advice.AdviceInput
 import app.moneygoesbrr.ui.advice.AdviceViewModel
 import app.moneygoesbrr.ui.advice.CHECK_UP
+import app.moneygoesbrr.ui.advice.ConsentDialog
 import app.moneygoesbrr.ui.entries.EntriesViewModel
 import app.moneygoesbrr.ui.entries.HistoryTab
 import app.moneygoesbrr.ui.fullTitle
@@ -106,6 +107,7 @@ import app.moneygoesbrr.ui.parts.RoundButton
 import app.moneygoesbrr.ui.parts.TextAction
 import app.moneygoesbrr.ui.parts.cardShadow
 import app.moneygoesbrr.ui.parts.color
+import app.moneygoesbrr.ui.parts.largeText
 import app.moneygoesbrr.ui.plan.PlanCard
 import app.moneygoesbrr.ui.plan.PlanTab
 import app.moneygoesbrr.ui.plan.PlanViewModel
@@ -150,6 +152,7 @@ fun MonthScreen(
     LifecycleResumeEffect(Unit) {
         model.refreshToday()
         plan.refreshToday()
+        history.refreshToday()
         onPauseOrDispose { }
     }
     // After Add, put the keyboard away and show what was saved.
@@ -176,7 +179,10 @@ fun MonthScreen(
         }
     }
 
-    LaunchedEffect(tab) { scroll.scrollTo(0) }
+    LaunchedEffect(tab) {
+        history.refreshToday()
+        scroll.scrollTo(0)
+    }
     BackHandler(tab != Tab.HOME) { model.show(Tab.HOME) }
 
     // Screen readers shouldn't reach the page behind a dialog.
@@ -317,10 +323,11 @@ private fun Categories(totals: MonthTotals, open: (Route) -> Unit, onAdvice: () 
         return@Column
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Heading("Spending categories", Modifier.padding(start = 4.dp))
+        Heading("Spending categories", Modifier.weight(1f).padding(start = 4.dp))
         if (totals.isCurrent) TextAction("Get advice", onAdvice)
     }
-    summary.spending.chunked(2).forEach { pair ->
+    val columns = if (largeText()) 1 else 2
+    summary.spending.chunked(columns).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             pair.forEach { total ->
                 key(total.category.id) {
@@ -329,7 +336,7 @@ private fun Categories(totals: MonthTotals, open: (Route) -> Unit, onAdvice: () 
                     }
                 }
             }
-            if (pair.size == 1) Box(Modifier.weight(1f))
+            if (pair.size < columns) Box(Modifier.weight(1f))
         }
     }
 }
@@ -411,11 +418,17 @@ private fun AskCard(
         card.bringIntoView()
     }
     Card(Modifier.bringIntoViewRequester(card), padding = PaddingValues(start = 4.dp, top = 10.dp, end = 10.dp, bottom = 10.dp)) {
+        // On a small phone or with large text, the question needs a line of its own.
+        val above = largeText() || LocalConfiguration.current.screenWidthDp < 340
+        val question = @Composable { modifier: Modifier ->
+            MoneyText("How much was “$ask”?", modifier, fontWeight = FontWeight.Medium)
+        }
+        if (above) question(Modifier.padding(start = 14.dp, bottom = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icons.Close, "Skip $ask", onSkip, tint = palette.muted)
-            MoneyText("How much was “$ask”?", Modifier.weight(1f), fontWeight = FontWeight.Medium)
+            if (!above) question(Modifier.weight(1f))
             Box(
-                Modifier.width(96.dp).height(48.dp).background(palette.raised, CircleShape)
+                (if (above) Modifier.weight(1f) else Modifier.width(96.dp)).height(48.dp).background(palette.raised, CircleShape)
                     .padding(horizontal = 16.dp),
                 Alignment.CenterStart,
             ) {

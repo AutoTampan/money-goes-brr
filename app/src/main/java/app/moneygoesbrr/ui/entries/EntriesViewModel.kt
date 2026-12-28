@@ -28,10 +28,13 @@ class EntriesViewModel(private val graph: AppGraph, first: YearMonth, categoryId
     val today: LocalDate get() = graph.today()
     private val monthNow = MutableStateFlow(first)
     val month: StateFlow<YearMonth> = monthNow.asStateFlow()
+    private var current = YearMonth.from(today)
     private val chosen = MutableStateFlow(categoryId.takeIf { it != 0L })
 
-    val state = combine(month.flatMapLatest { graph.repo.entries(it, null) }, graph.repo.categories(), chosen) { entries, categories, id ->
+    val state = combine(month.flatMapLatest { graph.repo.entries(it, null) }, graph.repo.categories(), chosen) { entries, categories, wanted ->
         val byId = categories.associateBy { it.id }
+        // The category may have been deleted while this page was open.
+        val id = wanted?.takeIf { it in byId }
         val shown = entries.filter { id == null || it.categoryId == id }
             .mapNotNull { entry -> byId[entry.categoryId]?.let { entry to it } }
         EntriesState(
@@ -41,6 +44,13 @@ class EntriesViewModel(private val graph: AppGraph, first: YearMonth, categoryId
     }.stateIn(viewModelScope, WhileSubscribed(5_000), null)
 
     fun choose(categoryId: Long?) { chosen.value = categoryId }
+
+    /** The app can stay open past the end of a month. An older month that the person chose stays. */
+    fun refreshToday() {
+        val now = YearMonth.from(today)
+        if (monthNow.value == current) show(now)
+        current = now
+    }
 
     /** Shows everything of another month. Later ones than now have none. */
     fun show(month: YearMonth) {

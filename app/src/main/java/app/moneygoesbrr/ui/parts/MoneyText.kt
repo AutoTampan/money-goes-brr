@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.isSpecified
 import app.moneygoesbrr.text.findAmounts
 
 /** Whether the person has hidden their amounts with the eye button. */
@@ -51,7 +52,12 @@ fun MoneyText(
 ) {
     val amounts = if (hidden) amountsIn(text) else emptyList()
     if (amounts.isEmpty()) {
-        Text(text, modifier, color, fontSize = fontSize, fontWeight = fontWeight, textAlign = textAlign, maxLines = maxLines)
+        // Never cut off an amount: "Rp1.380.000" without its end is another amount.
+        val most = if (fontSize.isSpecified) fontSize else LocalTextStyle.current.fontSize
+        Text(
+            text, modifier, color, autoSize = if (maxLines == 1) shrinking(most) else null, fontSize = fontSize,
+            fontWeight = fontWeight, textAlign = textAlign, maxLines = maxLines,
+        )
         return
     }
     val shown = buildAnnotatedString {
