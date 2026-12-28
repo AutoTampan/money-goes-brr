@@ -33,6 +33,9 @@ interface BackupPlaces {
     fun onThisPhone(place: String): Boolean
 }
 
+/** Runs [block] on a file of another app. That app's own errors arrive here too, and none of them may stop this app. */
+internal fun <T> reached(block: () -> T): T = try { block() } catch (e: RuntimeException) { throw IOException(e) }
+
 class AndroidBackupPlaces(private val files: ContentResolver) : BackupPlaces {
     override fun keep(place: String) = reached { files.takePersistableUriPermission(place.toUri(), WRITE) }
 
@@ -50,9 +53,6 @@ class AndroidBackupPlaces(private val files: ContentResolver) : BackupPlaces {
         "com.android.externalstorage.documents", "com.android.providers.downloads.documents",
         "com.android.providers.media.documents",
     )
-
-    /** The other app's own errors arrive here too, and none of them may stop this app. */
-    private fun reached(block: () -> Unit) = try { block() } catch (e: RuntimeException) { throw IOException(e) }
 
     private companion object { const val WRITE = Intent.FLAG_GRANT_WRITE_URI_PERMISSION }
 }
@@ -96,7 +96,7 @@ class AutoBackup(
             withContext(Dispatchers.IO) { places.keep(place) }
             save(place, text())
         } catch (_: IOException) {
-            if (place != old) places.letGo(place)
+            if (place != old) places.letGo(place) else now.value = read(failing = true)
             return false
         }
         if (old != null && old != place) places.letGo(old)
@@ -123,6 +123,8 @@ class AutoBackup(
     private suspend fun text() = withContext(Dispatchers.Default) { BackupCodec.encode(snapshot()) }
 
     private suspend fun save(place: String, text: String) {
+        // Writing may stop halfway, and then the file no longer holds what was saved before.
+        if (place == this.place) prefs.edit { remove(SAVED) }
         withContext(Dispatchers.IO) { places.write(place, text) }
         prefs.edit {
             putString(PLACE, place)

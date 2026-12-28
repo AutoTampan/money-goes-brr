@@ -16,6 +16,8 @@ private val DATE = Regex(
     """\d{1,4}[/-]\d{1,2}|(?<!\p{L})on\s+(?:the\s+)?\d|\d(?:st|nd|rd|th)(?!\p{L})|day before|tadi malam""",
     RegexOption.IGNORE_CASE,
 )
+/** "rent 1jt 200", and not "rent 1jt 200rb", which has two amounts. */
+private val MILLION_AND_MORE = Regex("""\d\s*(?:jt|juta)\s+\d{3}(?![\p{L}\d.,/]|\s*(?:k|rb|ribu)(?!\p{L}))""", RegexOption.IGNORE_CASE)
 private val LEFTOVER_FOR = Regex("""\s+(?:for|seharga)$""", RegexOption.IGNORE_CASE)
 private val WORD = Regex("""[\p{L}\d]+""")
 private val EDGES = charArrayOf(' ', ',', '.', ';', ':', '-', '=', '@')
@@ -35,7 +37,8 @@ class LocalParser(private val categories: List<Category>, private val history: M
 
     fun parse(part: String, today: LocalDate): PartResult {
         val amounts = findAmounts(part)
-        if (amounts.isEmpty()) return PartResult.AskAmount(part)
+        // Most likely 1.200.000 is meant, so don't record 1.000.000.
+        if (amounts.isEmpty() || MILLION_AND_MORE.containsMatchIn(part)) return PartResult.AskAmount(part)
         val amount = amounts.singleOrNull() ?: return PartResult.NeedsAi(part)
 
         val withoutAmount = part.replaceRange(amount.range, " ")

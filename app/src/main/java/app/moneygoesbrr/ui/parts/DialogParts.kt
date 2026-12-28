@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -64,17 +65,20 @@ fun ColumnScope.DialogBody(content: @Composable ColumnScope.() -> Unit) = Column
     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp), content = content,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DialogButtons(
     onCancel: () -> Unit, main: String, onMain: () -> Unit, ready: Boolean = true,
     extra: @Composable () -> Unit = {},
-) = Row(
-    Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+) = FlowRow(
+    // With large text, the extra button gets a line of its own.
+    Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp),
 ) {
-    extra()
-    Spacer(Modifier.weight(1f))
-    PillButton("Cancel", onCancel)
-    PillButton(main, onMain, strong = true, enabled = ready)
+    Box { extra() }
+    Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp, Alignment.End)) {
+        PillButton("Cancel", onCancel)
+        PillButton(main, onMain, strong = true, enabled = ready)
+    }
 }
 
 @Composable

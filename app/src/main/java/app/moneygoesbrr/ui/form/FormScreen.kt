@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -43,10 +44,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.moneygoesbrr.model.Category
@@ -148,20 +152,26 @@ private fun RepeatSwitch(on: Boolean, next: String, onChange: (Boolean) -> Unit)
     }
 }
 
+private val AMOUNT_SIZES = listOf(48.sp, 38.sp, 28.sp, 22.sp, 16.sp)
+
 @Composable
 internal fun AmountCard(text: String, amount: Long?, onChange: (String) -> Unit) = Card {
     Text("Amount", color = palette.muted)
-    val size = when {
-        text.length > 12 -> 28.sp
-        text.length > 8 -> 38.sp
-        else -> 48.sp
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.copy(lineHeight = 58.sp)
+    BoxWithConstraints {
+        // The largest size at which all of it fits, with a little room for the cursor.
+        val room = constraints.maxWidth - with(LocalDensity.current) { 4.dp.roundToPx() }
+        val shown = RupiahTransformation.filter(AnnotatedString(text)).text
+        val size = AMOUNT_SIZES.firstOrNull {
+            measurer.measure(shown, style.copy(fontSize = it), softWrap = false, maxLines = 1).size.width <= room
+        } ?: AMOUNT_SIZES.last()
+        PlainField(
+            text, onChange, "Amount", Modifier.fillMaxWidth(), "Rp0", style.copy(fontSize = size),
+            keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+            transformation = RupiahTransformation,
+        )
     }
-    PlainField(
-        text, onChange, "Amount", Modifier.fillMaxWidth(), "Rp0",
-        LocalTextStyle.current.copy(fontSize = size, lineHeight = 58.sp),
-        keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-        transformation = RupiahTransformation,
-    )
     // "15k" is allowed too, so show what it was read as.
     AnimatedVisibility(amount != null && !text.trim().all(Char::isDigit)) {
         Text(formatRupiah(amount ?: 0), color = palette.muted)

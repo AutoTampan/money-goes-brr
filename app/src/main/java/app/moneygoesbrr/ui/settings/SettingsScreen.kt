@@ -1,6 +1,7 @@
 package app.moneygoesbrr.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +29,7 @@ import app.moneygoesbrr.ui.parts.Icons
 import app.moneygoesbrr.ui.parts.LineIcon
 import app.moneygoesbrr.ui.parts.Pressable
 import app.moneygoesbrr.ui.parts.Segments
+import app.moneygoesbrr.ui.parts.largeText
 import app.moneygoesbrr.ui.theme.palette
 import app.moneygoesbrr.ui.update.VersionCard
 import app.moneygoesbrr.widget.SpendingWidget
@@ -83,8 +85,12 @@ private fun SettingsRow(
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
         LineIcon(icon, tint = palette.muted, size = 22.dp)
-        Text(title, Modifier.weight(1f), fontSize = 17.sp)
-        if (value != null) Text(value, color = palette.muted, fontSize = 15.sp)
+        val below = largeText()
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 17.sp)
+            if (value != null && below) Text(value, color = palette.muted, fontSize = 15.sp)
+        }
+        if (value != null && !below) Text(value, color = palette.muted, fontSize = 15.sp)
         LineIcon(end, tint = palette.muted, size = 18.dp)
     }
 }

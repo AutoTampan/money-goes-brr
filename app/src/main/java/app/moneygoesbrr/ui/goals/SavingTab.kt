@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.moneygoesbrr.advice.percent
 import app.moneygoesbrr.model.Goal
 import app.moneygoesbrr.model.GoalMove
@@ -55,9 +56,9 @@ import app.moneygoesbrr.ui.parts.Pressable
 import app.moneygoesbrr.ui.parts.RoundButton
 import app.moneygoesbrr.ui.parts.TextAction
 import app.moneygoesbrr.ui.parts.cardShadow
+import app.moneygoesbrr.ui.parts.shrinking
 import app.moneygoesbrr.ui.theme.Red
 import app.moneygoesbrr.ui.theme.palette
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
 private val tabs = listOf(
@@ -86,7 +87,7 @@ fun BottomBar(tab: Tab, show: (Tab) -> Unit) = Row(
                 Box(Modifier.size(56.dp, 30.dp).background(pill, CircleShape), Alignment.Center) {
                     LineIcon(icon, tint = if (on) Color.White else palette.muted)
                 }
-                Text(label, color = if (on) palette.ink else palette.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(label, color = if (on) palette.ink else palette.muted, autoSize = shrinking(13.sp), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
     }

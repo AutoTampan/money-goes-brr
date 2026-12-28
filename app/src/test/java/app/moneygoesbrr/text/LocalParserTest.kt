@@ -9,6 +9,7 @@ import app.moneygoesbrr.model.PartResult.Ready
 import app.moneygoesbrr.testCategories
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalParserTest {
@@ -32,6 +33,12 @@ class LocalParserTest {
         assertEquals(out(350_000, "bayar listrik", 3), parse("bayar listrik 350rb"))
         assertEquals(out(5_000, "paid parking", 2), parse("paid parking 5k"))
         assertEquals(out(50_000, "tax 2025", 3), parse("tax 2025 50k"))
+    }
+
+    @Test fun asksWhenAMillionHasMoreBehindIt() {
+        // 1.200.000 or 1.000.200? Never record 1.000.000.
+        assertTrue(parse("rent 1jt 200") is AskAmount)
+        assertEquals(out(1_200_000, "rent", 3), parse("rent 1,2jt"))
     }
 
     @Test fun readsMoneyComingIn() {

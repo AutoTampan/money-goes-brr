@@ -35,16 +35,22 @@ fun EntryRow(
         Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(vertical = 6.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
+        // Large text needs the whole width for the words, so the amount goes under them.
+        val below = largeText()
+        val received = entry.direction == Direction.IN
+        val amount = @Composable {
+            MoneyText(
+                (if (received) "+" else "-") + formatRupiah(entry.amount),
+                color = if (received) palette.good else palette.ink, fontWeight = FontWeight.Medium,
+            )
+        }
         CategoryDot(category)
         Column(Modifier.weight(1f)) {
             Text(entry.description, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(note, color = palette.muted, fontSize = 14.sp)
+            if (below) amount()
         }
-        val received = entry.direction == Direction.IN
-        MoneyText(
-            (if (received) "+" else "-") + formatRupiah(entry.amount),
-            color = if (received) palette.good else palette.ink, fontWeight = FontWeight.Medium,
-        )
+        if (!below) amount()
         if (showEdit) Text("Edit", color = palette.accentText, fontWeight = FontWeight.Medium)
     }
 }

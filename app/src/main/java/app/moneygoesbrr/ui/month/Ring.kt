@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,8 +29,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.moneygoesbrr.advice.percent
@@ -113,12 +117,15 @@ fun SpendingRing(
             }
         }
         val shown = between(from, to, part.value)
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        // The ring keeps its size, so its text can only grow a little with the phone's text size.
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
+        Column(Modifier.widthIn(max = 222.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             @Composable fun big(amount: String, tag: String) = MoneyText(
-                amount, Modifier.testTag(tag), fontSize = if (amount.length > 13) 26.sp else 33.sp, maxLines = 1,
+                amount, Modifier.testTag(tag), fontSize = 33.sp, maxLines = 1,
             )
             @Composable fun received() =
-                MoneyText("+${formatRupiah(shown.received)} in", color = palette.good, fontSize = 15.sp)
+                MoneyText("+${formatRupiah(shown.received)} in", color = palette.good, fontSize = 15.sp, maxLines = 1)
             if (money == null) {
                 Text("Spent this month", color = palette.muted, fontSize = 15.sp)
                 big(formatRupiah(shown.spent), "spent")
@@ -135,7 +142,7 @@ fun SpendingRing(
                     ) {
                         Text("Your money", color = palette.muted, fontSize = 15.sp)
                         big(formatRupiah(shown.money), "money")
-                        MoneyText("-${formatRupiah(shown.spent)} spent", fontSize = 15.sp)
+                        MoneyText("-${formatRupiah(shown.spent)} spent", fontSize = 15.sp, maxLines = 1)
                         received()
                         summary.share(money)?.let {
                             Text(
@@ -148,6 +155,7 @@ fun SpendingRing(
                     }
                 }
             }
+        }
         }
     }
 }
