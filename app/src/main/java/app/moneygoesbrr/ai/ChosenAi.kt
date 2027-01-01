@@ -24,6 +24,10 @@ class ChosenAi(
 
     override suspend fun summarize(chat: Chat) = chosen().summarize(chat)
 
+    /** The person agrees to this apart from lines and questions, because a picture can show much more. */
+    override suspend fun scan(picture: ByteArray, categories: List<Category>, today: LocalDate) =
+        (if (hasKey()) gemini else free).scan(picture, categories, today)
+
     /** Never the free AI, which is too limited for this. */
     override suspend fun divide(facts: JsonObject) = if (hasKey()) gemini.divide(facts) else super.divide(facts)
 }

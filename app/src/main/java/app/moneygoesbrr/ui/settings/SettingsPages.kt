@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.moneygoesbrr.data.VoiceLanguage
 import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.ui.Message
@@ -172,6 +173,20 @@ fun GeminiKeyScreen(model: SettingsViewModel, back: () -> Unit, show: (Message) 
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text("Model: ${model.modelName}", Modifier.weight(1f), color = palette.muted, fontSize = 15.sp)
                 TextAction("Edit", { open = KeyDialog.MODEL })
+            }
+        }
+        val voice by model.voice.collectAsStateWithLifecycle()
+        Card(padding = PaddingValues(14.dp)) {
+            Heading("Voice button", Modifier.padding(start = 4.dp))
+            Text(
+                "The language you speak. Your phone’s own voice typing listens, and Google’s usually sends the sound to Google.",
+                Modifier.padding(start = 4.dp, top = 2.dp, bottom = 10.dp), color = palette.muted, fontSize = 15.sp,
+            )
+            // Until the first time, neither is chosen.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                VoiceLanguage.entries.forEach {
+                    PillButton(it.label, { model.chooseVoice(it) }, Modifier.weight(1f), strong = it == voice)
+                }
             }
         }
     }

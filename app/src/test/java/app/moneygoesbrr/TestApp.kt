@@ -1,6 +1,13 @@
 package app.moneygoesbrr
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -11,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import app.moneygoesbrr.ai.AiEntry
 import app.moneygoesbrr.ai.AiException
@@ -62,6 +70,14 @@ class FakeAi : AiReader {
         return "Wants a laptop."
     }
 
+    /** What it finds in each picture, and the pictures it got. */
+    var scan: suspend () -> List<AiEntry> = { error("No picture was expected") }
+    val pictures = mutableListOf<ByteArray>()
+    override suspend fun scan(picture: ByteArray, categories: List<Category>, today: LocalDate): List<AiEntry> {
+        pictures += picture
+        return scan()
+    }
+
     /** Its plans, one for each time it is asked. */
     val plans = ArrayDeque<AiPlan>()
     val facts = mutableListOf<JsonObject>()
@@ -75,6 +91,19 @@ class FakeAi : AiReader {
         kind = LineKind.QUESTION
         answer = { emptyList() }
         advice = { text }
+    }
+}
+
+/** Stands in for the camera, the file picker and voice typing. [answer] gets what the app asked for. */
+class FakePhone(private val answer: (ActivityResultContract<*, *>, Any?) -> Any?) : ActivityResultRegistryOwner {
+    override val activityResultRegistry = object : ActivityResultRegistry() {
+        override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+            val result = answer(contract, input)
+            Handler(Looper.getMainLooper()).post {
+                @Suppress("UNCHECKED_CAST")
+                dispatchResult(requestCode, result as O)
+            }
+        }
     }
 }
 
@@ -110,6 +139,11 @@ class TestApp(private val compose: ComposeContentTestRule) {
     }
 
     fun start(intro: Boolean = false) = compose.setContent { AppRoot(graph, playIntro = intro) }
+
+    /** Like [start], and other apps answer with what [phone] says. */
+    fun start(phone: FakePhone) = compose.setContent {
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides phone) { AppRoot(graph, playIntro = false) }
+    }
 
     fun record(line: String) = runBlocking { graph.recorder.record(line) }
 

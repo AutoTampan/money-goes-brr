@@ -36,6 +36,7 @@ class EntryRecorderTest {
     private var answer: () -> List<AiEntry> = { error("The AI should not be asked") }
     private var kind = LineKind.ENTRIES
     private val ai = object : AiReader {
+        override suspend fun scan(picture: ByteArray, categories: List<app.moneygoesbrr.model.Category>, today: LocalDate): List<AiEntry> = error("No picture here")
         override suspend fun read(line: String, categories: List<Category>, goals: List<String>, today: LocalDate): AiLine {
             asked += line
             return AiLine(kind, answer())

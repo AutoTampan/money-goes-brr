@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 
+/** [tag] is how Android calls it. */
+enum class VoiceLanguage(val tag: String, val label: String) { INDONESIAN("id-ID", "Indonesian"), ENGLISH("en-US", "English") }
+
 /** Small choices the app remembers. */
 class ChoiceStorage(private val prefs: SharedPreferences) {
     private val hiddenNow = MutableStateFlow(prefs.getBoolean(HIDDEN, false))
@@ -72,6 +75,20 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(FREE_AI, false)
         set(value) = prefs.edit { putBoolean(FREE_AI, value) }
 
+    /** Whether the person agreed that Google, or else the free AI, gets the pictures they choose. */
+    fun scanAllowed(google: Boolean) = prefs.getBoolean(if (google) SCAN_GOOGLE else SCAN_FREE, false)
+    fun allowScan(google: Boolean) = prefs.edit { putBoolean(if (google) SCAN_GOOGLE else SCAN_FREE, true) }
+
+    private val voiceNow = MutableStateFlow(prefs.getString(VOICE, null)?.let { name -> VoiceLanguage.entries.find { it.name == name } })
+
+    /** What the person speaks to the voice button, or null until they chose. */
+    val voice: StateFlow<VoiceLanguage?> = voiceNow.asStateFlow()
+
+    fun setVoice(language: VoiceLanguage) {
+        prefs.edit { putString(VOICE, language.name) }
+        voiceNow.value = language
+    }
+
     /** A random code that says nothing about the phone. The free AI counts today's questions with it. */
     @get:Synchronized
     val phoneCode: String
@@ -129,6 +146,9 @@ class ChoiceStorage(private val prefs: SharedPreferences) {
         const val WIDGET_MONEY = "widget_money"
         const val UNTOLD = "untold_entries"
         const val FREE_AI = "free_ai_allowed"
+        const val SCAN_GOOGLE = "scan_google_allowed"
+        const val SCAN_FREE = "scan_free_allowed"
+        const val VOICE = "voice_language"
         const val PHONE = "phone_code"
         const val PLAN = "plan_allowed"
         const val PLAN_ASKS = "plan_asks"

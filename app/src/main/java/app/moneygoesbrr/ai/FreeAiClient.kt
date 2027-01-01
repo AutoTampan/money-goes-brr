@@ -4,7 +4,9 @@ import app.moneygoesbrr.model.Category
 import app.moneygoesbrr.model.Chat
 import java.io.IOException
 import java.time.LocalDate
+import java.util.Base64
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.SerializationException
@@ -12,6 +14,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
@@ -67,13 +70,28 @@ class FreeAiClient(
 
     override suspend fun summarize(chat: Chat): String = send("notes", chat.told()).text
 
-    private suspend fun send(path: String, body: JsonObject, question: String = newCode()): Reply {
+    override suspend fun scan(picture: ByteArray, categories: List<Category>, today: LocalDate): List<AiEntry> {
+        val body = JsonObject(pictureFacts(categories, today) + ("picture" to JsonPrimitive(Base64.getEncoder().encodeToString(picture))))
+        val answer = send("scan", body, http = patient).text
+        return try {
+            json.decodeFromString<ReadPicture>(answer).entries
+        } catch (e: SerializationException) {
+            throw AiException(AiProblem.NO_ANSWER, e)
+        }
+    }
+
+    /** A picture takes longer to send. */
+    private val patient by lazy { http.newBuilder().callTimeout(http.callTimeoutMillis * 3L, TimeUnit.MILLISECONDS).build() }
+
+    private suspend fun send(
+        path: String, body: JsonObject, question: String = newCode(), http: OkHttpClient = this.http,
+    ): Reply {
         val request = Request.Builder().url(baseUrl.newBuilder().addPathSegment(path).build())
             .header("x-phone", phone()).header("x-question", question)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
         return try {
-            runInterruptible(Dispatchers.IO) { send(request) }
+            runInterruptible(Dispatchers.IO) { send(request, http) }
         } catch (e: IOException) {
             throw AiException(AiProblem.UNREACHABLE, e)
         } catch (e: SerializationException) {
@@ -81,7 +99,7 @@ class FreeAiClient(
         }
     }
 
-    private fun send(request: Request): Reply = http.newCall(request).execute().use { response ->
+    private fun send(request: Request, http: OkHttpClient): Reply = http.newCall(request).execute().use { response ->
         val text = response.body.string()
         if (response.isSuccessful) return json.decodeFromString<Reply>(text)
         // Cloudflare itself can also refuse, with a page instead of a reason.

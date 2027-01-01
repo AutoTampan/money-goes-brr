@@ -72,6 +72,7 @@ import app.moneygoesbrr.ui.repeats.RepeatFormViewModel
 import app.moneygoesbrr.ui.repeats.RepeatsScreen
 import app.moneygoesbrr.ui.repeats.RepeatsViewModel
 import app.moneygoesbrr.ui.settings.CategoriesScreen
+import app.moneygoesbrr.ui.settings.ExportScreen
 import app.moneygoesbrr.ui.settings.GeminiKeyScreen
 import app.moneygoesbrr.ui.settings.RecordsScreen
 import app.moneygoesbrr.ui.settings.SettingsScreen
@@ -93,6 +94,7 @@ sealed interface Route {
     @Serializable data object Categories : Route
     @Serializable data object GeminiKey : Route
     @Serializable data object Records : Route
+    @Serializable data object Export : Route
     @Serializable data object Repeats : Route
     @Serializable data class RepeatForm(val id: Long = 0) : Route
     @Serializable data object Divide : Route
@@ -231,6 +233,7 @@ private fun Pages(graph: AppGraph, show: (Message) -> Unit) {
         composable<Route.Categories> { CategoriesScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
         composable<Route.GeminiKey> { GeminiKeyScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
         composable<Route.Records> { RecordsScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
+        composable<Route.Export> { ExportScreen(viewModel { SettingsViewModel(graph) }, nav::back, show) }
         composable<Route.Divide> { DivideScreen(viewModel { DivideViewModel(graph, createSavedStateHandle()) }, nav::open, nav::back, show) }
         composable<Route.Repeats> { RepeatsScreen(viewModel { RepeatsViewModel(graph) }, nav::open, nav::back) }
         composable<Route.RepeatForm> { entry ->

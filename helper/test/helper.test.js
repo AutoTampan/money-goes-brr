@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Miniflare } from "miniflare";
@@ -105,6 +106,27 @@ test("one connection can't use up everything, and everyone together has a limit"
   assert.equal((await costly("2.2.2.2")).error, "network");
   await costly("3.3.3.3");
   assert.deepEqual(await costly("4.4.4.4"), { status: 429, error: "everyone" });
+});
+
+const scan = (picture, from) =>
+  send("/scan", { today: "2026-12-26", categories_out: ["Fun"], categories_in: [], picture }, from);
+const PICTURE = readFileSync(new URL("pictures/receipt.jpg", import.meta.url)).toString("base64");
+
+test("reads a picture, which counts as one question", async () => {
+  assert.equal((await scan(PICTURE)).text, '{"entries":[]}');
+  const [{ input }] = await seen();
+  assert.match(input.messages[0].content, /^You read one picture/);
+  const [facts, picture] = input.messages[1].content;
+  assert.deepEqual(JSON.parse(facts.text).categories_out, ["Fun"]);
+  assert.equal(picture.image_url.url, `data:image/jpeg;base64,${PICTURE}`);
+  assert.equal((await scan(PICTURE)).status, 200);
+  assert.equal((await scan(PICTURE)).error, "phone");
+});
+
+test("refuses what isn't a small picture", async () => {
+  for (const bad of ["https://example.com/a.jpg", "", `/9j/"}`, 5]) assert.equal((await scan(bad)).error, "bad");
+  assert.deepEqual(await scan(`/9j/${"A".repeat(1_000_000)}`), { status: 413, error: "long" });
+  assert.deepEqual(await seen(), []);
 });
 
 test("notes have their own limit", async () => {

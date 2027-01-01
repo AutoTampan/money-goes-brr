@@ -97,6 +97,9 @@ interface MoneyDao {
     @Query("SELECT * FROM entries ORDER BY id")
     fun everyEntry(): Flow<List<EntryRow>>
 
+    @Query("SELECT * FROM entries ORDER BY date DESC, createdAt DESC, id DESC")
+    fun newestEntries(): Flow<List<EntryRow>>
+
     @Query("SELECT * FROM entries WHERE id = :id")
     suspend fun entry(id: Long): EntryRow?
 

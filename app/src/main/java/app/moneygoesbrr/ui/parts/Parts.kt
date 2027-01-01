@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import app.moneygoesbrr.ui.theme.Red
 import app.moneygoesbrr.ui.theme.palette
@@ -182,7 +183,10 @@ fun <T> Segments(
                     if (value == chosen) Color.White else palette.ink, tween(200), label = "segment text",
                 )
                 Pressable({ onChoose(value) }, Modifier.weight(1f).fillMaxHeight(), selected = value == chosen) {
-                    Text(label, color = color, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(
+                        label, Modifier.padding(horizontal = 6.dp), color, autoSize = shrinking(LocalTextStyle.current.fontSize),
+                        fontWeight = FontWeight.Medium, maxLines = 1,
+                    )
                 }
             }
         }
@@ -250,7 +254,10 @@ fun PlainField(
     decorationBox = { field ->
         Box(contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) {
-                Text(placeholder, color = palette.muted, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    placeholder, color = palette.muted, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = shrinking(if (style.fontSize.isSpecified) style.fontSize else LocalTextStyle.current.fontSize),
+                )
             }
             field()
         }

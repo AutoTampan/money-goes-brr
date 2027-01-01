@@ -1,9 +1,11 @@
-import { CHAT, NOTES, READ, REMINDER } from "./prompts.js";
-import { LINE, TOOLS } from "./tools.js";
+import { CHAT, NOTES, READ, REMINDER, SCAN } from "./prompts.js";
+import { LINE, PICTURE, TOOLS } from "./tools.js";
 
 export { Limits } from "./limits.js";
 
 const MOST_BYTES = 64_000;
+/** For a request with a picture, which the app makes small enough first. */
+const MOST_PICTURE_BYTES = 1_000_000;
 const MOST_LETTERS = 500;
 const MOST_MESSAGES = 60;
 /** How long one try may take, in milliseconds. The app waits a little longer than both tries together. */
@@ -32,7 +34,7 @@ export default {
 };
 
 async function answer(request, env) {
-  const make = { "/read": read, "/chat": chat, "/notes": notes }[new URL(request.url).pathname];
+  const make = { "/read": read, "/chat": chat, "/notes": notes, "/scan": scan }[new URL(request.url).pathname];
   if (!make) throw new Refused(404, "bad");
   if (request.method !== "POST") throw new Refused(405, "bad");
   if (env.ENABLED !== "yes") throw new Refused(503, "off");
@@ -41,7 +43,7 @@ async function answer(request, env) {
   const question = request.headers.get("x-question") ?? "";
   if (!CODE.test(phone) || !CODE.test(question)) throw new Refused(400, "bad");
   const text = await request.text();
-  if (text.length > MOST_BYTES) throw new Refused(413, "long");
+  if (text.length > (make === scan ? MOST_PICTURE_BYTES : MOST_BYTES)) throw new Refused(413, "long");
   const input = make(parse(text));
 
   const day = new Date().toISOString().slice(0, 10);
@@ -100,8 +102,9 @@ async function ask(env, input) {
 const cost = (usage) =>
   usage?.neurons ?? ((usage?.prompt_tokens ?? 3_000) * 9_091 + (usage?.completion_tokens ?? 500) * 27_273) / 1e6;
 
+const names = (list) => (Array.isArray(list) ? list.slice(0, 100).map((it) => short(it, 60)) : []);
+
 function read(body) {
-  const names = (list) => (Array.isArray(list) ? list.slice(0, 100).map((it) => short(it, 60)) : []);
   const line = {
     today: short(body.today, 10),
     weekday: short(body.weekday, 10),
@@ -114,6 +117,32 @@ function read(body) {
     messages: [{ role: "system", content: READ }, { role: "user", content: JSON.stringify(line) }],
     response_format: { type: "json_schema", json_schema: { name: "line", schema: LINE } },
     max_tokens: 1_000,
+  };
+}
+
+/** Reads a receipt or a screenshot. The picture goes to the AI and nowhere else. */
+function scan(body) {
+  const facts = {
+    today: short(body.today, 10),
+    categories_out: names(body.categories_out),
+    categories_in: names(body.categories_in),
+  };
+  const picture = short(body.picture, MOST_PICTURE_BYTES);
+  // Every JPEG starts like this. The AI must never get an address to fetch.
+  if (!/^\/9j\/[A-Za-z0-9+/]+=*$/.test(picture)) throw new Refused(400, "bad");
+  return {
+    messages: [
+      { role: "system", content: SCAN },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: JSON.stringify(facts) },
+          { type: "image_url", image_url: { url: `data:image/jpeg;base64,${picture}` } },
+        ],
+      },
+    ],
+    response_format: { type: "json_schema", json_schema: { name: "picture", schema: PICTURE } },
+    max_tokens: 3_000,
   };
 }
 

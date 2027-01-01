@@ -13,6 +13,11 @@ import app.moneygoesbrr.backup.BackupCodec
 import app.moneygoesbrr.backup.BadBackupException
 import app.moneygoesbrr.backup.reached
 import app.moneygoesbrr.data.ThemeChoice
+import app.moneygoesbrr.data.VoiceLanguage
+import app.moneygoesbrr.export.ExportFormat
+import app.moneygoesbrr.export.ExportPeriod
+import app.moneygoesbrr.export.entriesIn
+import app.moneygoesbrr.export.export
 import app.moneygoesbrr.model.Direction
 import app.moneygoesbrr.model.Snapshot
 import java.io.IOException
@@ -104,6 +109,31 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
             }
         }
     }
+
+    /** Goes on with [save] only when there is something to put in the file. */
+    fun ifAny(period: ExportPeriod, save: () -> Unit) {
+        viewModelScope.launch(graph.saving) {
+            if (entriesIn(period, graph.repo.snapshot(), today).isEmpty()) message = "There are no entries to export" else save()
+        }
+    }
+
+    fun export(period: ExportPeriod, format: ExportFormat, write: (ByteArray) -> Unit) {
+        viewModelScope.launch(graph.saving) {
+            val all = graph.repo.snapshot()
+            val entries = entriesIn(period, all, today)
+            message = try {
+                val bytes = withContext(Dispatchers.Default) { export(format, entries, all) }
+                withContext(Dispatchers.IO) { reached { write(bytes) } }
+                "Exported ${entries(entries.size)}"
+            } catch (_: IOException) {
+                "Couldn’t save the file"
+            }
+        }
+    }
+
+    val voice = graph.choices.voice
+
+    fun chooseVoice(language: VoiceLanguage) = graph.choices.setVoice(language)
 
     val autoBackup = graph.autoBackup.state
 

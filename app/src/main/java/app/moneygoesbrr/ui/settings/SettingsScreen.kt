@@ -54,6 +54,7 @@ fun SettingsScreen(model: SettingsViewModel, open: (Route) -> Unit, back: () -> 
                 Icons.Up, "Backup and reset",
                 if (autoBackup.failing) "Not working" else if (autoBackup.on) "Automatic" else null,
             ) { open(Route.Records) }
+            SettingsRow(Icons.Sheet, "Export to Excel or CSV") { open(Route.Export) }
             // Only where the home screen can take a widget from here. On other phones, it is in the widget list.
             val context = LocalContext.current
             if (remember { SpendingWidget.canAdd(context) }) {
