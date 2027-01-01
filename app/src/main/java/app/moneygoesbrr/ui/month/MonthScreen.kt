@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -148,6 +149,8 @@ fun MonthScreen(
     val autoBackup by model.autoBackup.collectAsStateWithLifecycle()
     val damaged by model.damaged.collectAsStateWithLifecycle()
     val planPage by plan.page.collectAsStateWithLifecycle()
+    val categories by model.categories.collectAsStateWithLifecycle()
+    val voice = rememberVoice(model.choices, show) { if (tab == Tab.ADVICE) advice.type(it) else model.type(it) }
     val hasNews = !recorded.isEmpty || model.asks.isNotEmpty() || model.unused.isNotEmpty()
 
     LifecycleResumeEffect(Unit) {
@@ -187,7 +190,7 @@ fun MonthScreen(
     BackHandler(tab != Tab.HOME) { model.show(Tab.HOME) }
 
     // Screen readers shouldn't reach the page behind a dialog.
-    val dialog = settingMoney || model.needsConsent || advice.needsConsent != null
+    val dialog = voice.asking || model.picking || model.scanConsent != null || settingMoney || model.needsConsent || advice.needsConsent != null
     val behind = if (dialog) Modifier.clearAndSetSemantics { } else Modifier
     Column(behind.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar(tab, hidden, model::toggleHidden) { open(Route.Settings) }
@@ -208,6 +211,11 @@ fun MonthScreen(
                 goals?.let { SavedTotal(it) }
             }
             Appearing(model.unsure != null) { UnsureCard(model) }
+            if (tab == Tab.HOME) Appearing(model.found.isNotEmpty()) {
+                lastOf(model.found.ifEmpty { null })?.let {
+                    FoundCard(it, categories, model.today, model.busy, model::toggleFound, model::saveFound, model::dropFound)
+                }
+            }
             Appearing(hasNews) { News(model, recorded, totals?.money, open) }
             if (tab == Tab.HOME) {
                 Appearing(damaged) { DamagedCard({ open(Route.Records) }, model::startOver) }
@@ -237,8 +245,8 @@ fun MonthScreen(
                 goals?.let { Goals(it, model.today, open) }
             }
         }
-        if (tab == Tab.ADVICE) AdviceInput(advice, open)
-        else if (tab == Tab.HOME || tab == Tab.SAVING) InputArea(model, tab, goals?.firstOrNull()?.goal?.name, open)
+        if (tab == Tab.ADVICE) AdviceInput(advice, voice.listen, open)
+        else if (tab == Tab.HOME || tab == Tab.SAVING) InputArea(model, tab, goals?.firstOrNull()?.goal?.name, voice.listen, open)
         // The keyboard needs the room.
         if (!WindowInsets.isImeVisible) BottomBar(tab, model::show)
     }
@@ -248,6 +256,8 @@ fun MonthScreen(
             if (hasTotal) model::clearTotal else null,
         ) { settingMoney = false }
     }
+    if (voice.asking) VoiceDialog(voice)
+    PictureDialogs(model, show)
     if (model.needsConsent) ConsentDialog(Consent.FREE_AI, model::agree, model::refuse)
     advice.needsConsent?.let { ConsentDialog(it, advice::agree, advice::refuse) }
 }
@@ -448,10 +458,10 @@ private fun AskCard(
 }
 
 @Composable
-private fun InputArea(model: MonthViewModel, tab: Tab, goal: String?, open: (Route) -> Unit) = Column(
+private fun InputArea(model: MonthViewModel, tab: Tab, goal: String?, onVoice: () -> Unit, open: (Route) -> Unit) = Column(
     Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
 ) {
-    AiProblemNote(model.problem, model.text.isNotBlank()) { open(Route.GeminiKey) }
+    AiProblemNote(model.problem, model.text.isNotBlank(), if (model.canRetry) model::retryScan else null) { open(Route.GeminiKey) }
 
     Appearing(model.notice != null) { NoticeCard(model.notice) { open(Route.GoalForm()) } }
 
@@ -462,7 +472,7 @@ private fun InputArea(model: MonthViewModel, tab: Tab, goal: String?, open: (Rou
         slow = model.busy
     }
     Appearing(slow) {
-        Text("Reading it…", Modifier.padding(start = 18.dp, bottom = 8.dp), color = palette.muted, fontSize = 15.sp)
+        Text(if (model.readsPicture) "Reading your picture…" else "Reading it…", Modifier.padding(start = 18.dp, bottom = 8.dp), color = palette.muted, fontSize = 15.sp)
     }
 
     val shape = RoundedCornerShape(32.dp)
@@ -480,12 +490,16 @@ private fun InputArea(model: MonthViewModel, tab: Tab, goal: String?, open: (Rou
             if (tab == Tab.HOME) "coffee 15k" else "add 100k to ${goal?.lowercase() ?: "saving"}", LocalTextStyle.current.copy(fontSize = 17.sp), readOnly = model.busy,
             keyboard = KeyboardOptions(imeAction = ImeAction.Send), onDone = model::add,
         )
-        AddButton(model.busy, model.text.isNotBlank(), model::add)
+        // Typing needs the room, and then these are no use anyway.
+        val empty = model.text.isBlank() && !model.busy
+        if (empty && tab == Tab.HOME) RoundButton(Icons.Camera, "Scan a receipt", model::startScan, tint = palette.muted)
+        if (empty) AddButton(false, true, onVoice, "Say it", Icons.Mic)
+        else AddButton(model.busy, model.text.isNotBlank(), model::add)
     }
 }
 
 @Composable
-internal fun AddButton(busy: Boolean, ready: Boolean, onClick: () -> Unit, description: String = "Add") {
+internal fun AddButton(busy: Boolean, ready: Boolean, onClick: () -> Unit, description: String = "Add", icon: ImageVector = Icons.Up) {
     val scale by animateFloatAsState(if (ready || busy) 1f else 0.9f, label = "add")
     Pressable(
         onClick, Modifier.size(50.dp * scale), enabled = !busy, background = Red, description = description,
@@ -493,7 +507,7 @@ internal fun AddButton(busy: Boolean, ready: Boolean, onClick: () -> Unit, descr
         Crossfade(busy, label = "add icon") { waiting ->
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 if (waiting) CircularProgressIndicator(Modifier.size(22.dp), Color.White, 2.dp)
-                else LineIcon(Icons.Up, tint = Color.White)
+                else LineIcon(icon, tint = Color.White)
             }
         }
     }
@@ -505,11 +519,11 @@ private fun freeAgainAt(): String = LocalDate.now(ZoneOffset.UTC).plusDays(1).at
 
 /** Says why the AI gave nothing, while there is a [problem]. */
 @Composable
-internal fun AiProblemNote(problem: AiProblem?, hasText: Boolean, onSettings: () -> Unit) =
-    Appearing(problem != null) { lastOf(problem)?.let { AiNote(it, hasText, onSettings) } }
+internal fun AiProblemNote(problem: AiProblem?, hasText: Boolean, onRetry: (() -> Unit)? = null, onSettings: () -> Unit) =
+    Appearing(problem != null) { lastOf(problem)?.let { AiNote(it, hasText, onRetry, onSettings) } }
 
 @Composable
-private fun AiNote(problem: AiProblem, hasText: Boolean, onSettings: () -> Unit) {
+private fun AiNote(problem: AiProblem, hasText: Boolean, onRetry: (() -> Unit)?, onSettings: () -> Unit) {
     val (reason, action) = when (problem) {
         AiProblem.NO_KEY -> "No Gemini key yet." to "Add key"
         AiProblem.BAD_KEY -> "Gemini key not accepted." to "Check key"
@@ -533,6 +547,7 @@ private fun AiNote(problem: AiProblem, hasText: Boolean, onSettings: () -> Unit)
             Text("AI can’t be reached", fontWeight = FontWeight.Medium)
             Text(if (hasText) "$reason Your text is still here." else reason, color = palette.ink.copy(alpha = 0.8f), fontSize = 15.sp)
         }
-        action?.let { TextAction(it, onSettings) }
+        if (action != null) TextAction(action, onSettings)
+        else if (onRetry != null) TextAction("Try again", onRetry)
     }
 }

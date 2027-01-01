@@ -190,6 +190,8 @@ fun NoticeCard(current: Notice?, onNewGoal: () -> Unit) {
     val (title, text) = when (notice) {
         Notice.NoGoal -> "You don’t have a goal yet" to "Add one, then send this again. Your text is still here."
         is Notice.NotEnough -> "That’s more than you saved" to "${notice.goal} has ${formatRupiah(notice.has)}. Nothing was changed."
+        Notice.NothingFound -> "No money found in that picture" to "Try a clearer one, or type it instead."
+        Notice.BadPicture -> "That picture can’t be opened" to "Try another one, or type it instead."
         is Notice.CannotUndo -> "This can’t be undone" to "That money has already left ${notice.goal}."
     }
     Row(

@@ -13,6 +13,7 @@ const AI = {
       throw new Error("Out of capacity");
     }
     const last = input.messages.at(-1).content;
+    if (Array.isArray(last)) return { choices: [{ message: { content: '{"entries":[]}' } }], usage: { neurons: 10 } };
     if (last.includes('"look"')) {
       const call = { id: "c1", type: "function", function: { name: "look_up", arguments: '{"words":["kopi"]}' } };
       return { choices: [{ message: { content: null, tool_calls: [call] } }], usage: { neurons: 10 } };

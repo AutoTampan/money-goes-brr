@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the one photo that the camera app is asked for. -->
+<paths>
+    <cache-path name="pictures" path="pictures/" />
+</paths>

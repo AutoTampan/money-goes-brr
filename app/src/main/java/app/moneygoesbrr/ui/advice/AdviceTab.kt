@@ -40,6 +40,7 @@ import app.moneygoesbrr.ui.month.AiProblemNote
 import app.moneygoesbrr.ui.parts.Card
 import app.moneygoesbrr.ui.parts.Chip
 import app.moneygoesbrr.ui.parts.Heading
+import app.moneygoesbrr.ui.parts.Icons
 import app.moneygoesbrr.ui.parts.MoneyText
 import app.moneygoesbrr.ui.parts.PlainField
 import app.moneygoesbrr.ui.parts.QuestionDialog
@@ -118,7 +119,7 @@ internal fun Bubble(text: String, mine: Boolean, modifier: Modifier = Modifier) 
 }
 
 @Composable
-fun AdviceInput(model: AdviceViewModel, open: (Route) -> Unit) = Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+fun AdviceInput(model: AdviceViewModel, onVoice: () -> Unit, open: (Route) -> Unit) = Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
     AiProblemNote(model.problem, model.text.isNotBlank()) { open(Route.GeminiKey) }
     val shape = RoundedCornerShape(32.dp)
     Row(
@@ -130,7 +131,8 @@ fun AdviceInput(model: AdviceViewModel, open: (Route) -> Unit) = Column(Modifier
             "Ask about your money", LocalTextStyle.current.copy(fontSize = 17.sp),
             keyboard = KeyboardOptions(imeAction = ImeAction.Send), onDone = model::send,
         )
-        AddButton(model.pending != null, model.text.isNotBlank(), model::send, "Ask")
+        if (model.pending == null && model.text.isBlank()) AddButton(false, true, onVoice, "Say it", Icons.Mic)
+        else AddButton(model.pending != null, model.text.isNotBlank(), model::send, "Ask")
     }
 }
 

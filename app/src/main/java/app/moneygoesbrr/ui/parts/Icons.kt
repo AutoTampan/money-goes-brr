@@ -42,6 +42,11 @@ object Icons {
     val Key = icon("M4 15.500a4 4 0 1 0 8 0a4 4 0 1 0-8 0M11 12.500L19 4.500M15.500 8l3 3")
     val Widget = icon("M4 4h7v7H4zM15 4h5v7h-5zM4 15h7v5H4zM15 15h5v5h-5z")
     val Received = icon("M12 4v13M6 11l6 6 6-6M5 20h14")
+    val Camera = icon("M4 8h3.500l1.500-2.500h6L16.500 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM8.500 13a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0")
+    val Mic = icon("M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M9 21h6")
+    val Search = icon("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M16 16l4.500 4.500")
+    val Check = icon("M5 12.500l4.500 4.500L19 7.500")
+    val Sheet = icon("M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM5 9h14M5 15h14M11 9v12")
     val Tag = icon("M4 4h8l8 8-8 8-8-8zM8 8h.01")
 
     private fun icon(path: String): ImageVector = ImageVector.Builder(

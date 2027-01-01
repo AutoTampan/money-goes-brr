@@ -64,6 +64,18 @@ class FreeAiClientTest {
         assertTrue(listOf("zorp 10k", "Food & drink", "Laptop", "2026-12-25", "friday").all(body::contains))
     }
 
+    @Test fun readsAPicture() {
+        server.enqueue(answer("""{"entries":[{"description":"Toko Maju","amount":15000,"direction":"OUT","category":"Fun","date":"2026-12-24"}]}"""))
+        val picture = byteArrayOf(-1, -40, -1, 0, 7)
+        val found = runBlocking { client.scan(picture, testCategories, day) }
+        assertEquals(listOf(AiEntry("Toko Maju", 15_000, "OUT", "Fun", "2026-12-24")), found)
+        val request = server.takeRequest()
+        assertEquals("/scan", request.target)
+        val body = Json.parseToJsonElement(request.body!!.utf8()).jsonObject
+        assertEquals(setOf("today", "categories_out", "categories_in", "picture"), body.keys)
+        assertEquals("/9j/AAc=", body["picture"]!!.jsonPrimitive.content)
+    }
+
     @Test fun looksThingsUpAsOneQuestion() {
         server.enqueue(looksUp)
         server.enqueue(answer("You spent Rp40.000."))
@@ -123,7 +135,7 @@ class FreeAiClientTest {
     /** Both AIs follow the same rules, so a change to one belongs in the other too. */
     @Test fun theHelperHasTheSameInstructions() {
         val helper = File("../helper/src/prompts.js").readText()
-        listOf(GeminiClient.INSTRUCTION, GeminiClient.CHAT, GeminiClient.NOTES).forEach {
+        listOf(GeminiClient.INSTRUCTION, GeminiClient.CHAT, GeminiClient.NOTES, GeminiClient.SCAN).forEach {
             assertTrue(it.lines().first(), helper.contains("`$it`"))
         }
     }
@@ -134,6 +146,8 @@ class FreeAiClientTest {
                 AiLine(LineKind.QUESTION, emptyList())
             override suspend fun converse(request: ChatRequest, tool: suspend (String, JsonObject) -> JsonObject) = name
             override suspend fun summarize(chat: Chat) = name
+            override suspend fun scan(picture: ByteArray, categories: List<app.moneygoesbrr.model.Category>, today: LocalDate) =
+                listOf(AiEntry(name, 1, "OUT", "Fun", "$today"))
         }
         suspend fun chosen(key: Boolean, allowed: Boolean) = try {
             ChosenAi({ key }, { allowed }, Named("gemini"), Named("free")).summarize(memory)

@@ -96,6 +96,9 @@ class MoneyRepository(
         dao.entries(month.atDay(1), month.atEndOfMonth(), categoryId)
             .map { rows -> rows.map { it.toModel() } }
 
+    /** Of every month, the newest first. */
+    fun everyEntry(): Flow<List<Entry>> = dao.newestEntries().map { rows -> rows.map { it.toModel() } }
+
     fun entriesById(ids: List<Long>): Flow<List<Entry>> =
         dao.entriesById(ids).map { rows -> rows.map { it.toModel() } }
 

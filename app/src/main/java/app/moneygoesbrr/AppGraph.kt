@@ -9,6 +9,7 @@ import android.os.SystemClock
 import androidx.core.content.pm.PackageInfoCompat
 import app.moneygoesbrr.advice.Advisor
 import app.moneygoesbrr.advice.SalaryPlanner
+import app.moneygoesbrr.ai.AiException
 import app.moneygoesbrr.ai.AiReader
 import app.moneygoesbrr.ai.ChosenAi
 import app.moneygoesbrr.ai.FreeAiClient
@@ -27,6 +28,8 @@ import app.moneygoesbrr.data.ThemeStorage
 import app.moneygoesbrr.model.Entry
 import app.moneygoesbrr.model.Snapshot
 import app.moneygoesbrr.record.EntryRecorder
+import app.moneygoesbrr.record.Found
+import app.moneygoesbrr.record.checkFound
 import app.moneygoesbrr.update.AndroidInstaller
 import app.moneygoesbrr.update.UpdateClient
 import app.moneygoesbrr.update.Updater
@@ -105,6 +108,20 @@ class AppGraph(
         val google = keys.key() != null
         val agreed = if (google) choices.chatAllowed else choices.freeAiAllowed
         return if (agreed) null else if (google) Consent.GOOGLE else Consent.FREE_AI
+    }
+
+    /** What the person has to agree to before the AI gets a picture, or null when they did. */
+    suspend fun missingScanConsent(): Consent? {
+        val google = keys.key() != null
+        return if (choices.scanAllowed(google)) null else if (google) Consent.GOOGLE else Consent.FREE_AI
+    }
+
+    fun agreeToScan(consent: Consent) = choices.allowScan(consent == Consent.GOOGLE)
+
+    /** Finds what was paid or received in a [picture]. Nothing is saved. Throws [AiException]. */
+    suspend fun scan(picture: ByteArray): List<Found> {
+        val all = repo.snapshot()
+        return checkFound(ai.scan(picture, all.categories, today()), all.categories, all.entries, today())
     }
 
     fun agree(consent: Consent) = when (consent) {

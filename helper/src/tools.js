@@ -53,3 +53,19 @@ export const LINE = {
   },
   required: ["kind", "entries"],
 };
+
+/** What a picture turns into. It can't say that money goes into a saving goal. */
+export const PICTURE = {
+  type: "object",
+  properties: {
+    entries: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { ...entry, direction: { type: "string", enum: ["OUT", "IN"] } },
+        required: Object.keys(entry),
+      },
+    },
+  },
+  required: ["entries"],
+};

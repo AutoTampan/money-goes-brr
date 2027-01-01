@@ -24,6 +24,9 @@ There is one box for everything. Write it the way you would say it, in English o
 | `add 100k to laptop` | Puts Rp100.000 into your laptop goal |
 | `can i buy headphones 300k` | Asks the AI, which looks at your own numbers |
 
+Don’t feel like typing? Tap the microphone and say “kopi lima belas ribu”. Or tap the camera and take a photo of a receipt,
+or pick a screenshot from your bank or e-wallet. You check what the AI read before anything is saved.
+
 If something is wrong, tap **Undo**, or tap the entry to change it.
 
 ## The menus
@@ -46,7 +49,7 @@ If something is wrong, tap **Undo**, or tap the entry to change it.
   </tr>
   <tr>
     <td valign="top"><b>Advice</b><br>Chat with an AI about your money. It can look things up, but it can’t change your records.</td>
-    <td valign="top"><b>History</b><br>Every entry, by day and by category.</td>
+    <td valign="top"><b>History</b><br>Every entry, by day and by category. Search finds them in every month.</td>
     <td valign="top"><b>Light or dark</b><br>Pick one, or let it follow your phone.</td>
   </tr>
 </table>
@@ -62,6 +65,7 @@ If something is wrong, tap **Undo**, or tap the entry to change it.
 - **The eye button** hides every amount when someone is looking.
 - **Automatic backup** keeps a fresh copy of everything in a file you choose, for example on Google Drive. You can also
   save one by hand.
+- **Export** puts your entries in an Excel or CSV file, to open on a computer.
 - **Month recap** shows what you spent last month, and what went up or down.
 - **Updates** show up in the app. Tap **Update** and your records stay.
 
@@ -89,7 +93,9 @@ These can’t update by themselves. Download the newest version above and instal
 
 - Your records are kept on your phone, and in a backup if you make one. There is no account.
 - Simple lines such as `coffee 15k` are read on the phone, without AI.
-- The app asks before it uses the AI for the first time.
+- The app asks before it uses the AI for the first time, and once more before it sends a picture.
+- The microphone button opens your phone’s own voice typing. On most phones that is Google’s, and it may send the sound to
+  Google. The app itself never uses the microphone.
 - To check for updates, the app only reads a file from this page. It sends nothing about you or your money.
 
 <details>
@@ -112,7 +118,9 @@ With your own key, the app uses Google's Gemini instead, without the limit of 20
 To read a line, the app sends only that line, the names of the categories and saving goals, and today's date. For
 a question in the advice chat, after asking once, it sends the chat, the total, this month's figures, the
 goals, and the entries that the AI looks up for that question. Older messages of a long chat are sent as short notes.
-To plan a salary, after asking
+To read
+a receipt or screenshot, after asking once, it sends that picture, the names of the categories and today's date. The
+picture is made smaller first, without the place and time the camera hid in it, and the app doesn't keep it. To plan a salary, after asking
 once, it sends the salary, the bills that repeat, what you usually spend in each category, the goals, how the last plan went and
 the change you type. The free AI never gets these plans.
 On the free plan, Google uses what it gets to improve its products. The key is stored encrypted on the phone.

@@ -31,6 +31,10 @@ const val TOOL_CALCULATE = "calculate"
 /** [figures] are how things are now, and [memory] is what was said before. */
 data class ChatRequest(val question: String, val today: LocalDate, val figures: JsonObject, val memory: Chat)
 
+/** What the AI found in a picture. */
+@Serializable
+internal data class ReadPicture(val entries: List<AiEntry>)
+
 enum class LineKind { ENTRIES, QUESTION, UNSURE }
 
 /** What a typed line is. [entries] are what it records if it is not a question. */
@@ -81,6 +85,9 @@ interface AiReader {
 
     /** Condenses a part of the chat, with the notes from before it, into new notes. Throws [AiException]. */
     suspend fun summarize(chat: Chat): String
+
+    /** Finds what was paid or received in a picture, a JPEG of a receipt or a screenshot. Throws [AiException]. */
+    suspend fun scan(picture: ByteArray, categories: List<Category>, today: LocalDate): List<AiEntry>
 
     /** Divides a salary, from what [facts] say. Only Gemini can, with the person's own key. Throws [AiException]. */
     suspend fun divide(facts: JsonObject): AiPlan = throw AiException(AiProblem.NO_KEY)

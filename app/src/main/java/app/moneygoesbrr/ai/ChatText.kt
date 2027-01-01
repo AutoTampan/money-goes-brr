@@ -32,6 +32,10 @@ internal fun lineFacts(line: String, categories: List<Category>, goals: List<Str
     }
 }
 
+/** What goes with a picture. */
+internal fun pictureFacts(categories: List<Category>, today: LocalDate): JsonObject =
+    JsonObject(lineFacts("", categories, emptyList(), today).filterKeys { it in setOf("today", "categories_out", "categories_in") })
+
 /** An earlier message, as the AI sees it. */
 internal fun ChatMessage.told(): String =
     if (mine) buildJsonObject { put("day", "$day"); put("question", text) }.toString() else text

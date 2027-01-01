@@ -161,6 +161,15 @@ class GeminiClientTest {
         assertEquals(AiProblem.BAD_KEY, try { read(); null } catch (e: AiException) { e.problem })
     }
 
+    @Test fun readsAPicture() {
+        server.enqueue(answer("""{"entries":[{"description":"Toko Maju","amount":15000,"direction":"OUT","category":"Fun","date":"2026-12-24"}]}"""))
+        val found = runBlocking { client.scan(byteArrayOf(-1, -40, -1, 0, 7), testCategories, day) }
+        assertEquals(listOf(AiEntry("Toko Maju", 15_000, "OUT", "Fun", "2026-12-24")), found)
+        val (picture, facts) = sent().contents().single()["parts"]!!.jsonArray.map { it.jsonObject }
+        assertEquals("""{"mimeType":"image/jpeg","data":"/9j/AAc="}""", picture["inlineData"].toString())
+        assertTrue(facts.toString().contains("2026-12-25") && facts.toString().contains("Food & drink"))
+    }
+
     private fun divide() = runBlocking { client.divide(buildJsonObject { put("salary", "Rp5.000.000") }) }
 
     @Test fun dividesASalary() {

@@ -12,6 +12,7 @@ import app.moneygoesbrr.advice.Alert
 import app.moneygoesbrr.advice.AlertKind
 import app.moneygoesbrr.advice.Recap
 import app.moneygoesbrr.advice.alertFor
+import app.moneygoesbrr.ai.AiException
 import app.moneygoesbrr.ai.AiProblem
 import app.moneygoesbrr.data.NotEnoughException
 import app.moneygoesbrr.data.Saved
@@ -23,10 +24,13 @@ import app.moneygoesbrr.model.Goal
 import app.moneygoesbrr.model.GoalMove
 import app.moneygoesbrr.model.GoalProgress
 import app.moneygoesbrr.model.MonthSummary
+import app.moneygoesbrr.record.Found
 import app.moneygoesbrr.record.RecordResult
 import app.moneygoesbrr.text.readAmount
+import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +41,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -55,6 +60,10 @@ sealed interface Notice {
     data object NoGoal : Notice
     data class NotEnough(val goal: String, val has: Long) : Notice
     data class CannotUndo(val goal: String) : Notice
+
+    /** The AI saw no money in the picture. */
+    data object NothingFound : Notice
+    data object BadPicture : Notice
 }
 
 /** A question on screen. [latest] ones came from the last Add, so Undo removes them too. */
@@ -102,6 +111,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
 
     val updater = graph.updater
     val hidden = graph.choices.hidden
+    val choices = graph.choices
     val alert: StateFlow<Alert?> = month
         .flatMapLatest { month -> combine(totals, graph.choices.closedAlerts(month)) { totals, closed ->
             totals?.takeIf { it.isCurrent && it.month == month }
@@ -195,6 +205,87 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
 
     fun refuse() { needsConsent = false }
 
+    val categories: StateFlow<List<Category>> = graph.repo.categories().stateIn(viewModelScope, WhileSubscribed(5_000), emptyList())
+
+    /** What the last picture had in it, until the person saves it or not. */
+    var found by mutableStateOf(saved.get<String>(FOUND)?.let { Json.decodeFromString<List<Found>>(it) }.orEmpty())
+        private set
+
+    /** What to ask before the AI gets a picture, or null. */
+    var scanConsent by mutableStateOf<Consent?>(null)
+        private set
+
+    /** Whether the person is choosing between the camera and their pictures. */
+    var picking by mutableStateOf(false)
+        private set
+    var readsPicture by mutableStateOf(false)
+        private set
+
+    /** A picture the AI couldn't be reached for, so nobody has to take it again. */
+    private var unread: ByteArray? = null
+    val canRetry: Boolean get() = problem != null && unread != null
+
+    fun startScan() {
+        viewModelScope.launch(graph.saving) {
+            scanConsent = graph.missingScanConsent()
+            picking = scanConsent == null
+        }
+    }
+
+    fun agreeToScan() {
+        scanConsent?.let(graph::agreeToScan)
+        scanConsent = null
+        picking = true
+    }
+
+    fun refuseScan() { scanConsent = null }
+
+    fun closePicking() { picking = false }
+
+    /** Reads the picture that [load] gives. Nothing is saved until [saveFound]. */
+    fun scan(load: () -> ByteArray) = work {
+        readsPicture = true
+        try {
+            val picture = withContext(Dispatchers.IO) { load() }
+            unread = picture
+            val read = graph.scan(picture)
+            unread = null
+            keepFound(read)
+            if (read.isEmpty()) notice = Notice.NothingFound
+        } catch (_: IOException) {
+            notice = Notice.BadPicture
+        } catch (e: AiException) {
+            problem = e.problem
+        } finally {
+            readsPicture = false
+        }
+    }
+
+    fun retryScan() { unread?.let { picture -> scan { picture } } }
+
+    private fun keepFound(value: List<Found>) {
+        found = value
+        saved[FOUND] = Json.encodeToString(value)
+    }
+
+    fun toggleFound(index: Int) = keepFound(found.mapIndexed { i, one -> if (i == index) one.copy(chosen = !one.chosen) else one })
+
+    fun dropFound() = keepFound(emptyList())
+
+    fun saveFound() = work {
+        val ids = graph.repo.add(found.filter { it.chosen }.map { it.toDraft() })
+        keepFound(emptyList())
+        showSaved(ids, emptyList())
+    }
+
+    /** The newest entries are on screen now, with one Undo for all of them. */
+    private fun showSaved(ids: List<Long>, moves: List<Long>) {
+        saved[IDS] = ids.toLongArray()
+        saved[MOVES] = moves.toLongArray()
+        refreshToday()
+        saved[MONTH] = YearMonth.from(today).toString()
+    }
+
     init { viewModelScope.launch(graph.saving) { graph.resets.drop(1).collect { forgetAll() } } }
 
     /** After a reset, nothing about the old records stays on screen. */
@@ -204,6 +295,8 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         saved[IDS] = longArrayOf()
         saved[MOVES] = longArrayOf()
         unused = emptyList()
+        keepFound(emptyList())
+        unread = null
         problem = null
         question = null
     }
@@ -256,10 +349,7 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
                     keepAsks(asks.map { it.copy(latest = false) } +
                         result.asks.mapIndexed { index, ask -> OpenAsk(next + index, ask, latest = true) })
                     unused = result.unused
-                    saved[IDS] = result.savedIds.toLongArray()
-                    saved[MOVES] = result.moveIds.toLongArray()
-                    refreshToday()
-                    saved[MONTH] = YearMonth.from(today).toString()
+                    showSaved(result.savedIds, result.moveIds)
                 }
                 else -> explain(result)
             }
@@ -348,5 +438,6 @@ class MonthViewModel(private val graph: AppGraph, private val saved: SavedStateH
         const val TAB = "tab"
         const val TEXT = "text"
         const val ASKS = "asks"
+        const val FOUND = "found"
     }
 }
